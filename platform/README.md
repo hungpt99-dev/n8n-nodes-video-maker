@@ -1,320 +1,553 @@
 # Video Maker Platform
 
-A production-minded, multi-project admin platform for orchestrating the
-[`n8n-nodes-video-maker`](https://github.com/hungpt99-dev/n8n-nodes-video-maker) community
-node. This repository folder (`platform/`) is a **frontend + orchestration layer only**:
-all FFmpeg slideshow rendering, Ken Burns, transitions, watermarks, TTS audio generation,
-and publishing actions happen inside n8n. The app creates tasks, tracks status, handles
-human approval, and calls n8n webhooks.
+**Multi-project video automation, orchestrated by n8n.**
 
-- Next.js 14 (App Router) + TypeScript + Tailwind + shadcn/ui-style components
-- Supabase (Postgres + Auth + Storage) for projects, tasks, approvals, audit logs, settings
-- Vietnamese UI throughout, responsive, dark mode, keyboard review shortcuts
-- Per-project schedules/timezones, n8n workflow IDs/URLs, API keys, publish targets
-- Manual review vs auto-publish, edit-and-rerender, retry, thumbnails, batch CSV/JSON
-- Vietnamese TTS helper (Vbee or Edge TTS) used by n8n before the Video Maker node
+Build image slideshows with Vietnamese TTS, review them, and publish them to TikTok and YouTube Shorts. The app is the frontend and orchestration layer; n8n and the `n8n-nodes-video-maker` node handle FFmpeg rendering.
 
-> The n8n community node has a known FFmpeg filter-mapping bug in some builds (the
-> `[vtemp]` label is not mapped to the output, and duration/transition/Ken Burns may be
-> ignored). Verify the node version in your n8n instance, apply the documented patch, and
-> test a short render before relying on scheduled production runs.
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](#license)
+[![Next.js](https://img.shields.io/badge/Next.js-14-black?logo=next.js&logoColor=white)](https://nextjs.org/)
+[![Supabase](https://img.shields.io/badge/Supabase-1F1F39?logo=supabase&logoColor=3ECF8E)](https://supabase.com/)
+[![n8n](https://img.shields.io/badge/n8n-orchestration-EA4870?logo=n8n&logoColor=white)](https://n8n.io/)
+[![TypeScript](https://img.shields.io/badge/TypeScript-5-3178c6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
+[![PRs welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](#contributing)
 
-## Repository layout
+This is for content teams, marketers, and creators who need recurring video without building a video pipeline themselves. Use it when you want many projects, schedules, approvals, and publish targets in one place, while keeping heavy rendering in n8n.
 
+## Contents
+
+<details>
+<summary>Expand table of contents</summary>
+
+- [Features](#features)
+- [Architecture](#architecture)
+- [Quick Start](#quick-start)
+- [Configuration](#configuration)
+- [Data Model](#data-model)
+- [n8n API Contract](#n8n-api-contract)
+- [Per-Project n8n Workflow Mapping](#per-project-n8n-workflow-mapping)
+- [Scheduling](#scheduling)
+- [Human-in-the-Loop Review Flow](#human-in-the-loop-review-flow)
+- [Vietnamese TTS Setup](#vietnamese-tts-setup)
+- [Publishing](#publishing)
+- [Deployment](#deployment)
+- [Troubleshooting](#troubleshooting)
+- [Roadmap](#roadmap)
+- [Contributing](#contributing)
+- [License](#license)
+- [Acknowledgments](#acknowledgments)
+
+</details>
+
+## Features
+
+### Multi-project
+- Create many projects, each with its own content, schedule, publish targets, approval policy, and n8n workflow.
+- Edit, pause/resume, archive, duplicate, and delete projects.
+- Per-project members with owner, editor, reviewer, and viewer roles.
+
+### Scheduling
+- Five-field cron plus an IANA timezone.
+- Human-readable preview and next-run calculation.
+- Per-project n8n Schedule Trigger or a dispatcher workflow that reads project config.
+
+### Human-in-the-loop
+- Review queue across projects.
+- Approve, reject with notes, or edit content and re-render.
+- Edit merges the reviewer's changes with the existing config.
+- Auto-publish projects skip review; manual projects wait for a decision.
+
+### n8n integration
+- Each project stores its own n8n workflow ID and URL.
+- "Open in n8n" jumps to the workflow editor.
+- Per-project API keys authenticate n8n callbacks and config reads.
+- App creates tasks, tracks status, and calls n8n render/publish webhooks.
+
+### Vietnamese TTS
+- Vbee API or Edge TTS fallback.
+- Server-side `POST /api/tts` turns text into an audio URL.
+- The audio URL is passed to the Video Maker node; the node itself does not synthesize speech.
+
+### Publishing
+- TikTok and YouTube Shorts targets per project.
+- App calls n8n `/webhook/publish`; n8n performs the actual platform post.
+- Affiliate product links and top-N ordering can be included in overlays/captions.
+- Publish results and failures are stored on the task.
+
+### Observability
+- Task history, error messages, retry, and thumbnail regeneration.
+- Audit log for project, task, approval, publish, and webhook actions.
+- Project stats: totals, awaiting review, published, failed, success rate.
+- `/api/health` for deployment checks.
+
+## Architecture
+
+```text
+┌──────────────┐   magic link / session   ┌───────────────────────────────┐
+│   Browser    │─────────────────────────▶│  Next.js 14 App Router        │
+│ UI + review  │◀──────────────────────────│  UI + route handlers / API    │
+└──────────────┘                          └───────┬───────────────┬───────┘
+                                                  │               │
+                                     Supabase     │               │  n8n webhooks
+                              Postgres + Auth + Storage           ▼
+                                                  │        ┌──────────────┐
+                                                  │        │  n8n         │
+                                                  │        │  workflows   │
+                                                  │        └──────┬───────┘
+                                                  │               │
+                                                  │      Video Maker node
+                                                  │      (images + audio)
+                                                  │               │
+                                                  │      FFmpeg + TTS
+                                                  │               │
+                                                  │      Supabase Storage
+                                                  │      videos / thumbnails
+                                                  │               │
+                                                  │      review queue / publish
+                                                  ▼
+                                           [Review + Publish]
 ```
-platform/
-  app/                 Next.js App Router pages and API routes
-  components/          UI (shadcn-style primitives + app components)
-  lib/                 typed domain logic: schedule, products, TTS, n8n, task lifecycle
-  supabase/
-    migrations/001_init.sql   schema, RLS, storage buckets, profile trigger
-    seed.sql                  idempotent demo project (requires an existing auth user)
-  n8n/                 importable workflow templates
-  tests/               Vitest unit tests (schedule, products, API keys)
-  .env.local.example   required environment variables
-  package.json
-```
 
-The parent repo root is the `n8n-nodes-video-maker` node package (`files: ["dist"]`),
-so this app lives in `platform/` and does not touch the node package build.
+Flow:
 
-## Quick start
+1. A schedule fires in n8n, or a user clicks "Create video."
+2. The app creates a task and calls n8n `/webhook/video-create` with the render payload.
+3. n8n fetches project config/TTS, renders with the Video Maker node and FFmpeg, and stores outputs in Supabase Storage.
+4. n8n calls `POST /api/webhooks/task-update` with the result. The app moves the task to `awaiting_review` (manual) or publishes (auto).
+5. A reviewer approves, rejects, or edits. Approval calls n8n `/webhook/publish`; n8n posts to TikTok/YouTube.
+6. The app stores status, video/thumbnail URLs, errors, and audit events.
+
+> **Note:** the community node has known FFmpeg filter-mapping issues in some builds. Verify the node version with a short render before production; apply a patch or use a fixed build. The app does not patch the node.
+
+## Quick Start
+
+### Prerequisites
+
+- Node.js 18.17+ (Node 20 recommended) and npm
+- A Supabase project (Postgres, Auth, Storage)
+- An n8n instance with the `n8n-nodes-video-maker` community node installed
+- Optional: Vbee account, Resend account, Telegram bot
+
+### Clone and install
 
 ```bash
-cd platform
+git clone https://github.com/hungpt99-dev/n8n-nodes-video-maker.git
+cd n8n-nodes-video-maker/platform
 npm install
 cp .env.local.example .env.local
-# fill in Supabase, n8n, TTS, and optional Resend/Telegram values
+```
+
+The repository root is the node package (`files: ["dist"]`). The app lives in `platform/` so the node package is untouched.
+
+### Configure Supabase
+
+1. Create a Supabase project.
+2. Run `supabase/migrations/001_init.sql` in the SQL editor, or with the Supabase CLI:
+
+```bash
+supabase link --project-ref <project-ref>
+supabase db push
+```
+
+3. Create an Auth user. The first user to sign up becomes `admin`; later users become `members`.
+4. Optionally run the demo seed after replacing `demo_user_id` with an existing auth user UUID:
+
+```bash
+psql "$SUPABASE_DB_URL" -f supabase/seed.sql
+```
+
+The seed is idempotent and skips if the demo user does not exist.
+
+5. Put the project URL, anon key, and service role key in `.env.local`. Use the service role key only in server-side code.
+6. In Supabase Auth, enable email magic links and set the Site URL/redirect to your app plus `/auth/callback`.
+
+### Run the app
+
+```bash
 npm run dev
 ```
 
-Open `http://localhost:3000`, enter your email on `/login`, and open the magic link.
-The first Supabase user becomes `admin` automatically (see the profile trigger in the
-migration). Use `/settings` to change global n8n/TTS defaults, and `/projects` to create
-a project.
+Open `http://localhost:3000`, enter your email, and open the magic link. Create a project, add products, set a schedule, and create a project API key for n8n.
 
-### Supabase
+### Set up n8n
 
-1. Create a Supabase project.
-2. Run `supabase/migrations/001_init.sql` in the SQL editor (or `supabase db push`).
-   This creates `profiles`, `projects`, `project_members`, `project_api_keys`, `tasks`,
-   `approvals`, `audit_logs`, `settings`, RLS policies, updated_at triggers, and public
-   `videos`/`thumbnails` storage buckets.
-3. Create a Supabase Auth user (Authentication → Users, or Admin API). The first user to
-   sign up becomes `admin`; later users are `members`.
-4. Optionally run `supabase/seed.sql` after replacing `demo_user_id` with an existing auth
-   user UUID. The seed creates a demo project and membership and is idempotent.
-5. Copy the project URL and anon key into `.env.local`; use the service role key only
-   server-side (`SUPABASE_SERVICE_ROLE_KEY`). The app accepts `SUPABASE_*` or
-   `NEXT_PUBLIC_SUPABASE_*` names.
-6. Configure Supabase Auth → Email (magic link). Set the Site URL and redirect URLs to
-   your app origin plus `/auth/callback`.
-7. If you use private buckets instead of the public buckets created by the migration,
-   replace `uploadFile`/`makeThumbnail` with signed URLs; the current app assumes public
-   read URLs for generated media.
+1. Install the `n8n-nodes-video-maker` community node in your n8n instance. For a self-hosted install, follow the node repository/build instructions; confirm the node type and version.
+2. Create n8n webhooks/workflows for `video-create`, `video-status`, and `publish`, or import the templates in `n8n/`.
+3. Create a project in the app, open its **n8n flow** tab, and create a project API key. Put the raw key in the n8n HTTP Request header `x-project-api-key`.
+4. Point the project at its workflow ID/URL. Keep the n8n schedule aligned with the project cron/timezone.
+5. Test with a single render and one review decision before enabling schedules.
 
-### Environment
+The app exposes the receiving callbacks:
 
-See `.env.local.example`. Key variables:
+- `POST /api/webhooks/task-update`
+- `POST /api/webhooks/task-ready-for-review`
 
-| Variable | Purpose |
-| --- | --- |
-| `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` | Supabase connection (service role is server-only) |
-| `N8N_BASE_URL` | Fallback n8n base URL; `/settings` can override it |
-| `N8N_WEBHOOK_SECRET` | Optional shared secret for n8n-side checks |
-| `TTS_PROVIDER` | `vbee`, `edge`, or `none` |
-| `VBEE_API_KEY`, `VBEE_API_URL`, `VBEE_VOICE_ID` | Vbee TTS |
-| `EDGE_TTS_SCRIPT` | Edge TTS helper script (VPS fallback) |
-| `RESEND_API_KEY`, `NOTIFICATION_EMAIL_FROM` | Email notifications |
-| `TELEGRAM_BOT_TOKEN` | Optional Telegram notifications |
-| `SUPABASE_VIDEO_BUCKET`, `SUPABASE_THUMBNAIL_BUCKET` | Storage buckets |
-| `RATE_LIMIT_WRITES_PER_MINUTE` | In-memory write rate limit per instance |
+You do not create those in n8n; n8n calls them.
 
-The app reads n8n/TTS overrides from the `settings` table after the first `/settings` save;
-otherwise it falls back to environment variables. `N8N_BASE_URL` in the environment remains
-the fallback and the value shown when no override exists.
+## Configuration
 
-## Data model
+Copy `.env.local.example` to `.env.local` and fill in values. Never commit real secrets.
 
-- `profiles(id, email, role, notifications)` — mirrored from `auth.users`; first user admin.
-- `projects(...)` — name, description, n8n workflow ID/URL, cron, timezone, `content_config`
-  jsonb, `publish_targets` jsonb, approval policy, status, owner, last/next run.
-- `project_members(project_id, user_id, role)` — owner/editor/reviewer/viewer.
-- `project_api_keys(project_id, name, key_hash, key_prefix, last_used_at, revoked_at)` —
-  raw keys are shown once; only SHA-256 hashes are stored.
-- `tasks(...)` — status, payload/config, video/thumbnail URLs, error, attempts, n8n task id,
-  publish results/timestamps.
-- `approvals(...)` — reviewer, decision, notes, edited config.
-- `audit_logs(...)` — actor, action, metadata; project/task are nullable on delete so an
-  audit trail can survive a hard project deletion.
-- `settings(key, value)` — global n8n/TTS/default timezone/notification settings.
+| Variable | Required | Description | Example |
+| --- | --- | --- | --- |
+| `SUPABASE_URL` | Yes | Supabase project URL | `https://abcdefgh.supabase.co` |
+| `SUPABASE_ANON_KEY` | Yes | Supabase anon/publishable key | `eyJ...` |
+| `SUPABASE_SERVICE_ROLE_KEY` | Yes (server) | Service role key for server routes; also accepted as `SUPABASE_SERVICE_KEY` | `eyJ...` |
+| `NEXT_PUBLIC_SUPABASE_URL` | No | Alternative to `SUPABASE_URL` | same URL |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | No | Alternative to `SUPABASE_ANON_KEY` | same key |
+| `NEXT_PUBLIC_APP_URL` | No | Public app URL used in emails/links | `https://video-maker.home.arpa` |
+| `N8N_BASE_URL` | Yes for render/publish | n8n base URL; `/settings` can override | `https://n8n.home.arpa` |
+| `N8N_WEBHOOK_SECRET` | No | Optional shared secret for n8n-side checks | `...` |
+| `TTS_PROVIDER` | Yes for TTS | `vbee`, `edge`, or `none` | `vbee` |
+| `VBEE_API_KEY` | For Vbee | Vbee API key | `...` |
+| `VBEE_API_URL` | For Vbee | Vbee TTS endpoint | `https://api.vbee.ai/...` |
+| `VBEE_VOICE_ID` | For Vbee | Default Vbee voice | `vi-nam-...` |
+| `EDGE_TTS_VOICE` | For Edge | Default Edge voice | `vi-VN-NamMinhNeural` |
+| `EDGE_TTS_SCRIPT` | For Edge | Edge helper script path | `scripts/tts_edge.py` |
+| `RESEND_API_KEY` | For email | Resend API key | `re_...` |
+| `NOTIFICATION_EMAIL_FROM` | For email | Sender address/name | `Video Maker <no-reply@example.com>` |
+| `TELEGRAM_BOT_TOKEN` | For Telegram | Optional bot token | `...` |
+| `SUPABASE_VIDEO_BUCKET` | No | Video bucket name | `videos` |
+| `SUPABASE_THUMBNAIL_BUCKET` | No | Thumbnail bucket name | `thumbnails` |
+| `RATE_LIMIT_WRITES_PER_MINUTE` | No | In-memory write limit per instance | `30` |
 
-The app uses the service role server-side; RLS policies also protect direct authenticated
-access to projects/members/tasks/approvals/audit. Settings and API keys are server-only.
+`/settings` can override the n8n base URL, TTS provider/voice, default timezone, notification email, and integration tokens. The app uses those overrides when present and falls back to environment variables otherwise. Rate limiting is per process; use a shared store (for example Upstash Redis) for multi-instance/serverless deployments.
 
-## Core API
+## Data Model
 
-All routes validate with Zod, require auth (session or a project API key), and apply an
-in-memory per-IP write rate limit.
+| Table | Key columns | Notes |
+| --- | --- | --- |
+| `profiles` | `id` (auth user), `email`, `role`, `notifications`, timestamps | First user is `admin`; others `member`. Mirrored from `auth.users`. |
+| `projects` | `id`, `name`, `description`, `n8n_workflow_id`, `n8n_workflow_url`, `schedule_cron`, `timezone`, `content_config` (jsonb), `publish_targets` (jsonb), `approval_policy`, `status`, `owner_id`, `last_run_at`, `next_run_at`, timestamps | One row per content pipeline. |
+| `project_members` | `project_id`, `user_id`, `role`, `created_at` | Roles: `owner`, `editor`, `reviewer`, `viewer`. |
+| `project_api_keys` | `id`, `project_id`, `name`, `key_hash`, `key_prefix`, `created_by`, `last_used_at`, `revoked_at`, `created_at` | Raw keys are shown once; only SHA-256 hashes are stored. |
+| `tasks` | `id`, `project_id`, `status`, `payload` (jsonb), `publish_targets` (jsonb), `video_url`, `thumbnail_url`, `error`, `n8n_task_id`, `attempts`, `started_at`, `published_at`, `publish_results`, timestamps | Job state and render/publish outputs. |
+| `approvals` | `id`, `task_id`, `reviewer_id`, `decision`, `notes`, `edited_config`, `created_at` | Decisions: `approve`, `reject`, `edit`. |
+| `audit_logs` | `id`, `project_id`, `task_id`, `actor`, `action`, `meta`, `created_at` | Project/task are set null on delete to preserve the trail. |
+| `settings` | `key`, `value` (jsonb), `updated_at` | Global n8n/TTS/timezone/notification settings. |
 
-- `POST /api/projects`, `GET /api/projects` — create/list projects (admin sees all; members
-  see only memberships).
-- `GET/PATCH/DELETE /api/projects/[id]` — read/update/archive/delete; owner/editor can
-  update; owner/admin can delete.
-- `POST /api/projects/[id]/duplicate` — clone settings, create a paused copy.
-- `POST /api/projects/[id]/generate` — create a task and start n8n rendering immediately.
-- `GET /api/projects/[id]/config` — n8n config endpoint authenticated by
-  `x-project-api-key`; returns cron/timezone/content/publish/workflow fields.
-- `POST /api/projects/[id]/tasks` — n8n or API-key task creation (queued).
-- `POST /api/projects/[id]/tasks/batch` — create and start up to 100 tasks.
-- `POST /api/projects/[id]/publish` — publish a task to explicit targets.
-- `GET/POST /api/projects/[id]/keys`, `DELETE /api/projects/[id]/keys/[keyId]` — API keys.
-- `POST /api/tasks/[id]/decision` — approve/reject/edit; edit merges the new config and
-  re-renders; approve/publish or reject writes approvals/audit.
-- `POST /api/tasks/[id]/retry`, `/thumbnail` — retry render/publish or regenerate a cover.
-- `POST /api/tts` — Vietnamese TTS text → audio URL (user session or project API key).
-- `GET/PATCH /api/settings` — admin global settings and notification preferences.
-- `POST /api/webhooks/task-update`, `/api/webhooks/task-ready-for-review` — n8n callbacks
-  authenticated with the project API key.
-- `GET /api/health` — configuration health (no secrets).
+RLS is enabled. Server routes use the service role; direct client access is restricted by policies for profiles, projects, members, tasks, approvals, and audit. Settings and API keys are server-only.
 
-Webhook callback payloads use `taskId`, `status`, `videoUrl`, `thumbnailUrl`, `error`, and
-optionally `projectId`. The app maps `ready` to `awaiting_review`; `approved` with a manual
-project policy also maps to `awaiting_review`, while `approved` with an auto policy is
-published immediately.
-
-## n8n integration
+## n8n API Contract
 
 ### Frontend → n8n
 
-- `POST {N8N_BASE_URL}/webhook/video-create`
-  body: `{ taskId, projectId, products:[{name,imageUrl,productLink?,order?}], topic, aspectRatio, kenBurns, voiceStyle, watermark, audioUrl, textOverlay, defaultImageDuration, transition, transitionDuration }`
-  → `{ taskId }` (the n8n workflow id/reference). The app stores it in `tasks.n8n_task_id`.
-- `GET {N8N_BASE_URL}/webhook/video-status?taskId=...` → status/video/thumbnail/error (the
-  app's callback endpoint is the primary path; this GET is for workflows that poll).
-- `POST {N8N_BASE_URL}/webhook/publish`
-  body: `{ taskId, projectId, targets:['tiktok','youtube'], videoUrl?, thumbnailUrl? }`
-  → `{ ok: true, results }` or `{ ok: false, error }`.
+| Endpoint | Method | Auth | Purpose | Response |
+| --- | --- | --- | --- | --- |
+| `/webhook/video-create` | POST | n8n webhook/auth | Start rendering for an app-initiated generate or edit/re-render | `{ "taskId": "..." }` |
+| `/webhook/video-status` | GET | n8n webhook/auth | Optional status polling by task ID | Status, video URL, thumbnail URL, error |
+| `/webhook/publish` | POST | n8n webhook/auth | Publish an approved task to configured targets | `{ "ok": true, "results": ... }` or `{ "ok": false, "error": "..." }` |
 
-The app calls `/webhook/video-create` when the user clicks “Tạo video ngay” and when a task
-is edited/re-rendered. It calls `/webhook/publish` after approval (or on an auto-publish
-callback). The n8n workflow must use the `n8n-nodes-video-maker` node with the documented
-payload: images from `products[].imageUrl`, audio from `audioUrl`, Ken Burns/transition/
-resolution/watermark/text overlay options, and MP4/WebM output.
+The app sends this render payload to `video-create`:
 
-### n8n → frontend callbacks
+```json
+{
+  "taskId": "app-task-id",
+  "projectId": "project-id",
+  "products": [
+    {"name": "Product A", "imageUrl": "https://...", "productLink": "https://...", "order": 1}
+  ],
+  "topic": "Video topic or script",
+  "aspectRatio": "9:16",
+  "kenBurns": true,
+  "voiceStyle": "nam-kind",
+  "watermark": "https://.../logo.png",
+  "audioUrl": "https://.../voice.mp3",
+  "textOverlay": "Top 3 products",
+  "defaultImageDuration": 3,
+  "transition": "fade",
+  "transitionDuration": 0.5
+}
+```
 
-- `POST /api/webhooks/task-update`
-  body: `{ taskId, status: 'queued|rendering|awaiting_review|approved|rejected|published|failed|ready', videoUrl?, thumbnailUrl?, error?, projectId? }`
-  with header `x-project-api-key: <project key>`.
-  `ready` and manual-policy `approved` become `awaiting_review`; auto-policy `approved` is
-  published; `failed` stores the error.
-- `POST /api/webhooks/task-ready-for-review`
-  body: `{ taskId, projectId? }` with the project API key. Moves a queued/rendering task to
-  `awaiting_review` and notifies reviewers.
+The app sends this publish payload to `/webhook/publish`:
 
-Create a project API key in `/projects/[id]/n8n flow` and put it in the n8n workflow's HTTP
-Request header. The app never exposes the raw key after creation.
+```json
+{
+  "taskId": "app-task-id",
+  "projectId": "project-id",
+  "targets": ["tiktok", "youtube"],
+  "videoUrl": "https://.../final.mp4",
+  "thumbnailUrl": "https://.../cover.jpg"
+}
+```
 
-### Per-project n8n workflow
+The n8n workflow must use the Video Maker node with these values: images from `products[].imageUrl`, audio from `audioUrl`, aspect ratio, Ken Burns, watermark, text overlay, duration, transition, and MP4/WebM output. Affiliate links and top-N ordering are part of the content config and can be used in overlays/captions.
 
-Each project stores its own `n8n_workflow_id` and `n8n_workflow_url`; “Open in n8n” opens
-`{N8N_BASE_URL}/workflow/{id}` (or the stored URL). The n8n schedule should match
-`projects.schedule_cron`/`timezone`; the app is the source of truth for schedule content.
-A practical setup:
+### n8n → app callbacks
 
-1. Create one n8n workflow per project (or one dispatcher that loops projects).
-2. In the workflow, fetch the project config from `GET /api/projects/[id]/config` with the
-   project API key.
-3. Generate Vietnamese audio with an HTTP Request to `POST /api/tts` (project API key) or
-   Vbee directly, then pass the audio URL to the Video Maker node.
-4. Create the app task with `POST /api/projects/[id]/tasks` (queued) so history/audit exist.
-5. Render with the Video Maker node, then call `POST /api/webhooks/task-update` with
-   `{ taskId, status: "approved", videoUrl, thumbnailUrl }`. For manual projects the app
-   moves it to review; for auto projects it publishes.
-6. Handle failures by calling the same callback with `status: "failed"` and an error message.
+| Endpoint | Method | Auth | Body | Effect |
+| --- | --- | --- | --- | --- |
+| `/api/webhooks/task-update` | POST | `x-project-api-key` | `taskId`, `status`, optional `videoUrl`, `thumbnailUrl`, `error`, `projectId` | Updates the task; `ready` and manual-policy `approved` become `awaiting_review`; auto-policy `approved` is published; `failed` stores the error |
+| `/api/webhooks/task-ready-for-review` | POST | `x-project-api-key` | `taskId`, optional `projectId` | Moves a queued/rendering task to `awaiting_review` and notifies reviewers |
 
-`n8n/scheduled-generate.json` is a starting template. It includes a schedule trigger, a
-config fetch, a payload-building Code node, a task-creation call, a Video Maker node
-placeholder, and a callback. Adjust node parameter names/expressions to your installed
-node version. `n8n/publish.json` is the publish webhook template and
-`n8n/status-callback.json` is a relaying template for status callbacks.
+Callback status values: `queued`, `rendering`, `awaiting_review`, `approved`, `rejected`, `published`, `failed`, `ready`.
 
-### Required n8n webhooks (user-created)
+Example `task-update` body:
 
-| n8n webhook | Purpose | Called by |
-| --- | --- | --- |
-| `video-create` | Start rendering for a task/app-initiated generate or edit | App (`/generate`, edit/re-render) |
-| `video-status` | Optional status polling | App/workflows |
-| `publish` | Publish an approved task to TikTok/YouTube | App after approval/auto |
-| `schedule` (per project) | Trigger scheduled generation | n8n Schedule Trigger |
+```json
+{
+  "taskId": "app-task-id",
+  "status": "ready",
+  "videoUrl": "https://.../final.mp4",
+  "thumbnailUrl": "https://.../cover.jpg"
+}
+```
 
-The app exposes the receiving side (`/api/webhooks/task-update`,
-`/api/webhooks/task-ready-for-review`); you do not create those in n8n. Create the n8n
-webhooks/workflows above and map each project to its workflow ID.
+The app also supports these n8n→app helpers:
 
-## Workflow templates
+| Endpoint | Method | Auth | Purpose |
+| --- | --- | --- | --- |
+| `/api/projects/[id]/config` | GET | `x-project-api-key` | Return project config for n8n workflows |
+| `/api/projects/[id]/tasks` | POST | `x-project-api-key` or member session | Create a queued task for a scheduled workflow |
+| `/api/tts` | POST | session or `x-project-api-key` | Generate Vietnamese audio and return `audioUrl` |
 
-- `n8n/scheduled-generate.json` — schedule → fetch config → TTS/payload → create task →
-  Video Maker → callback (`approved`; app applies manual/auto policy).
-- `n8n/publish.json` — publish webhook → post to targets → respond `{ok, results}` /
-  `{ok:false, error}`.
-- `n8n/status-callback.json` — webhook → relay to `/api/webhooks/task-update` → respond.
+### Request/response notes
 
-Import them in n8n, set credentials/URLs/project IDs, and replace placeholder expressions.
-The templates are starting points, not a claim that every node parameter name is identical
-across n8n/node versions.
+- `video-create` must return an n8n task/reference id; the app stores it in `tasks.n8n_task_id`.
+- `publish` must return `ok: false` with an error when a target fails; the app marks the task failed/approved with the error.
+- Webhook callbacks are idempotent in practice: repeated status updates update the same task. Always send the app `taskId`.
+- Use HTTPS for public webhook URLs and keep n8n authentication/proxy settings consistent.
 
-## Vietnamese TTS
+## Per-Project n8n Workflow Mapping
 
-The Video Maker node only accepts an audio URL, so the app provides `POST /api/tts`:
+Each project stores:
+
+- `n8n_workflow_id`
+- `n8n_workflow_url`
+
+"Open in n8n" uses the stored URL when present, otherwise:
+
+```text
+{N8N_BASE_URL}/workflow/{n8n_workflow_id}
+```
+
+Setup:
+
+1. Create an n8n workflow for the project (or a shared dispatcher workflow).
+2. Put the workflow ID/URL in the project's **n8n flow** tab.
+3. Create a project API key and store it in the n8n workflow's HTTP Request header.
+4. Call `GET /api/projects/[id]/config` with the key to fetch cron, timezone, content, publish targets, approval policy, and workflow fields.
+5. Configure the n8n schedule to match the project cron/timezone. The app is the source of truth for schedule content; keep n8n aligned.
+6. Use the project API key for `/api/projects/[id]/tasks`, `/api/tts`, and callbacks.
+
+A duplicate creates a paused copy with the same settings. Update its workflow/schedule before enabling it to avoid two workflows rendering the same content.
+
+## Scheduling
+
+Projects store a five-field cron and an IANA timezone:
+
+```text
+schedule_cron = "0 9 * * 1,3,5"
+timezone      = "Asia/Ho_Chi_Minh"
+```
+
+This means Monday, Wednesday, and Friday at 09:00 in that timezone. The app calculates the next run and renders a human-readable description such as "Every Mon/Wed/Fri at 09:00 Asia/Ho_Chi_Minh."
+
+n8n options:
+
+- **Per-project Schedule Trigger:** each workflow has its own schedule. Set the n8n schedule timezone to the project timezone and keep the expression aligned with `schedule_cron`.
+- **Dispatcher workflow:** one workflow loops projects, reads `/api/projects/[id]/config`, and starts the appropriate render workflow. This avoids many schedules but needs careful concurrency/error handling.
+
+The app does not run a cron itself. Keep the n8n schedule in sync with the app; if they drift, the app's next-run preview will not match actual runs. DST/regional timezone behavior depends on the scheduler; test transitions around daylight saving if your audience crosses zones.
+
+## Human-in-the-Loop Review Flow
+
+```text
+scheduled/generate
+        │
+        ▼
+    queued ──(start)──▶ rendering ──(ready/approved)──▶ awaiting_review
+        │                    │                                │
+        │                    ├──(error)──▶ failed              ├── approve ──▶ approved ──▶ publish ──▶ published
+        │                    │                                 ├── reject ──▶ rejected (notes required)
+        │                    │                                 └── edit ──▶ queued (new config, re-render)
+        └──(start error)──▶ failed
+```
+
+Manual projects: rendering ends in `awaiting_review`; a reviewer decides.
+
+- **Approve:** the app calls n8n `/webhook/publish` with the enabled project targets. If no targets are enabled, the task is marked published with a skip result.
+- **Reject:** the task becomes `rejected`; notes are required. The reason is stored on the task and approval.
+- **Edit:** the app merges the edited config with the existing config/products, sets the task to `queued`, and starts a new render attempt. The approval record stores the edited config; audit records the decision.
+
+Auto-publish projects: approved/generated content can move to publish without `awaiting_review`. The app still records the task, publish result, and audit events.
+
+Reviewers and project owners/editors can decide. Viewers cannot. Edit requires a valid product list and config; the app validates before re-rendering.
+
+## Vietnamese TTS Setup
+
+The Video Maker node accepts an audio URL, not text. Use the app's TTS helper or an n8n HTTP Request step to produce Vietnamese audio, then pass the URL as `audioUrl`.
+
+| Provider | Use | Key variables | Notes |
+| --- | --- | --- | --- |
+| Vbee | Production Vietnamese voice | `TTS_PROVIDER=vbee`, `VBEE_API_KEY`, `VBEE_API_URL`, `VBEE_VOICE_ID` | Use your Vbee endpoint/voice IDs. |
+| Edge TTS | Local/fallback voice | `TTS_PROVIDER=edge`, `EDGE_TTS_VOICE`, `EDGE_TTS_SCRIPT` | Requires the `edge-tts` Python package and a working Python environment. |
+| None | Disable TTS | `TTS_PROVIDER=none` | You must supply `audioUrl` yourself. |
+
+Flow:
+
+```text
+project content/config
+        │
+        ▼
+POST /api/tts  (session or project API key)
+        │
+        ▼
+audioUrl (Supabase Storage URL or provider URL)
+        │
+        ▼
+n8n /webhook/video-create → Video Maker node → FFmpeg
+```
+
+Example:
 
 ```bash
 curl -X POST http://localhost:3000/api/tts \
-  -H 'content-type: application/json' \
+  -H "content-type: application/json" \
+  -H "x-project-api-key: $PROJECT_API_KEY" \
   -d '{"text":"Xin chào, đây là giọng đọc tiếng Việt.","projectId":"<project-id>"}'
 ```
 
-Response: `{ audioUrl, provider, storagePath }`. Use the URL as `audioUrl` in the n8n
-payload or in the HTTP Request step before the Video Maker node. `TTS_PROVIDER=vbee` uses
-Vbee; `edge` uses the Edge TTS helper (`scripts/tts_edge.py` or `edge-tts` in the
-environment); `none` disables TTS. The Vbee API key/URL/voice can come from env or
-`/settings`; the app uploads returned audio to Supabase when available. In n8n, an HTTP
-Request to `/api/tts` with the project API key is the cleanest bridge.
+Response:
 
-## Affiliate links, top-N, overlays, thumbnails, batch
+```json
+{
+  "audioUrl": "https://.../voice.mp3",
+  "provider": "vbee",
+  "storagePath": "..."
+}
+```
 
-- Product links: `products[].productLink` is carried in the payload and can be appended to
-  publish descriptions/text overlays by the n8n workflow.
-- Top-N: `content_config.topN` caps the ordered product list; `includeOrderInOverlay` adds
-  numbered order when enabled. `buildTextOverlay` implements this.
-- Thumbnails: the app extracts a cover with FFmpeg (`makeThumbnail`) and stores it in the
-  `thumbnails` bucket; “Ảnh bìa” in project history regenerates it. n8n can also produce a
-  cover as part of rendering.
-- Batch: `/projects/[id]` → “Nhập hàng loạt” accepts JSON (array of task objects, each with
-  `products`) or CSV (columns `batch`/`group` to group products into one task; without a
-  group column each row is one task). The API caps at 100 items and starts rendering.
-- Retry: failed tasks can be retried from history; approved tasks with a failed publish are
-  re-published.
+In n8n, add an HTTP Request step before the Video Maker node:
 
-## Auth, RBAC, audit, notifications
+- Method: `POST`
+- URL: `{APP_URL}/api/tts`
+- Header: `x-project-api-key: <project key>`
+- Body: `{ "text": "<script>", "projectId": "<project-id>" }`
+- Use the returned `audioUrl` as the Video Maker node's audio input.
 
-- Supabase Auth email magic link; the first user is admin, later users members.
-- Project roles: owner/editor (settings and generation), reviewer (approval), viewer
-  (read-only). Reviewers can approve/reject/edit; owners/editors can also decide.
-- Audit log records project create/update/duplicate/delete, task create/render/publish/
-  reject/edit/retry/thumbnail, and webhook updates; view it on the project history tab.
-- Notifications: review requests and publish success/failure via Resend email and/or
-  Telegram, using recipient preferences in `profiles.notifications` and global settings.
-  Configure `RESEND_API_KEY`/Telegram token to enable; failures are logged, not fatal to
-  the task lifecycle.
+The app uploads audio to Supabase when storage is configured; otherwise it uses the provider URL. Keep the voice style/script in the project content config and pass them through the render payload.
 
-## Observability and operations
+## Publishing
 
-- `GET /api/health` reports config presence and service time.
-- Structured JSON logs via `lib/logger.ts`; task errors are stored on the task and shown in
-  the UI/history.
-- Stats on the project overview: total, queued, rendering, awaiting review, approved,
-  rejected, published, failed, last/next run, success rate.
-- Rate limiting is in-memory per instance. On Vercel/serverless, use Upstash Redis or a
-  database-backed counter for global limits. Keep secrets server-side.
-- The app is deployable on Vercel (Next.js) with Supabase cloud. If n8n is on a private
-  homelab/VPS, Vercel cannot reach it directly; either expose n8n through a public/TLS
-  endpoint or self-host the platform on the same private network/VPS. The existing homelab
-  setup (Gately/CoreDNS/step-ca/Tailscale) can host it behind an internal domain; public
-  Vercel deployment needs a reachable n8n URL.
+Manual flow:
 
-## Tests and build
+1. Reviewer approves the task.
+2. The app calls n8n `/webhook/publish` with the task, project, targets, video URL, and thumbnail URL.
+3. n8n posts to TikTok/YouTube Shorts using its credentials/OAuth.
+4. n8n returns `{ ok: true, results }` or `{ ok: false, error }`.
+5. The app stores `publish_results`, sets `published`, and notifies. Failures stay recoverable via retry.
+
+Auto-publish projects skip the review step and follow the same publish call after generation.
+
+Publishing checklist in n8n:
+
+- TikTok/YouTube credentials and OAuth scopes are configured.
+- The workflow receives the final video URL (and thumbnail if needed).
+- Caption/description includes the offer and affiliate links.
+- Top-N/order and affiliate links are handled before posting.
+- The workflow returns a clear success/failure response.
+
+The app does not post directly to TikTok or YouTube; those platform integrations live in n8n. Platform-side requirements (account status, rights, length, formatting) are outside this app.
+
+Affiliate links come from `products[].productLink`. The app carries them in the render payload and can include order in the text overlay when configured. The n8n publish step should append them to the caption/description or overlay as appropriate.
+
+## Deployment
+
+| Layer | Recommended option | Notes |
+| --- | --- | --- |
+| App | Vercel (Next.js) or a Node host | Set the Vercel root directory to `platform` in a monorepo. Build: `npm install`, `npm run build`. |
+| Database/storage | Supabase | Run the migration, configure Auth, create buckets/keys. Free tier is suitable for small setups; watch storage/row limits. |
+| Orchestration/rendering | n8n self-hosted or cloud | Must be reachable from the app and from the user's browser for "Open in n8n." |
+| TTS | Vbee or Edge | Configure keys/voice; Edge needs a Python runtime. |
+| Notifications | Resend and/or Telegram | Optional; configure keys/bot token. |
+
+Deploy steps:
+
+1. Push the app/build to Vercel (or your Node host) with the `platform` directory as the app root.
+2. Add environment variables in the host's dashboard; use the service role key only in server-side runtime.
+3. Configure Supabase Auth redirect URLs and the app domain.
+4. Deploy n8n with HTTPS/reverse proxy if the app needs public access. Install the community node and create the workflows/webhooks.
+5. Create projects, API keys, and a test render; enable schedules only after the manual path works.
+
+If n8n is on a private homelab/VPS, Vercel cannot reach it directly. Expose n8n through a public TLS endpoint/reverse proxy, or self-host the platform on the same private network. A VPN/Tailscale network alone does not make a private n8n reachable from Vercel.
+
+The migration creates public `videos`/`thumbnails` storage buckets so generated media URLs work directly. For private media, switch to signed URLs and update the app/storage code. Rate limiting is in-memory per instance; use a shared store for serverless/multi-instance deployments.
+
+## Troubleshooting
+
+| Symptom | Check | Fix |
+| --- | --- | --- |
+| FFmpeg not found / render fails | n8n node runtime, `ffmpeg -version`, `FFMPEG_PATH`, container image | Install FFmpeg or use a build that includes it; set `FFMPEG_PATH` if needed; test a short render. The app's thumbnail generator uses `ffmpeg-static`; verify it is installed/available. |
+| n8n webhook returns 404 | Workflow active? Correct webhook path? Base URL/trailing slash? n8n proxy/auth? | Open the workflow in n8n, activate it, verify the public webhook URL, test with curl, check execution logs. |
+| n8n callback returns 401/403 | Project API key missing/wrong/revoked? Header name? | Create a new key in **n8n flow**, use `x-project-api-key`, and confirm the key belongs to the project. Revoked keys stop working. |
+| TTS returns 502/no audio | `TTS_PROVIDER`, Vbee/Edge credentials, voice ID, network, `edge-tts` install, script path | Test `/api/tts` with a short string; check provider/voice; install `edge-tts` for Edge; verify the script is accessible; inspect server logs. |
+| Supabase 500/RLS error | Service role key, env names, profiles trigger, RLS policies, user/profile existence | Use `SUPABASE_URL` + service role server-side; run the migration; confirm the auth user has a profile; check policies and the seed. Do not ship the service role key to the client. |
+| CORS error in browser | Direct browser→n8n/Supabase request | Use the app's `/api` route as a proxy; avoid calling private n8n directly from the browser. Configure CORS only when a public client truly needs direct access. |
+| Schedule does not fire | n8n workflow inactive? Cron/timezone mismatch? n8n schedule timezone? | Activate the workflow, compare `schedule_cron`/timezone with the n8n schedule, run manually, check n8n execution history and the app's next run. |
+| Review queue is empty | Task status, project membership/role, filter | Check the task history and audit log; confirm the user is a member/reviewer and the task is `awaiting_review`; verify the callback updated the task. |
+| Build fails after config changes | Node version, PostCSS/Tailwind config, stale `.next`, env missing | Use Node 18.17+/20, run `npm install`, remove `.next`, recheck `postcss.config.js`/Tailwind, and run `npm run typecheck`/`npm run build`. |
+
+## Roadmap
+
+- [ ] Native TikTok/YouTube OAuth and publishing inside the app (currently n8n-driven)
+- [ ] Project/n8n workflow provisioning and auto-sync
+- [ ] Private storage with signed URLs
+- [ ] Shared rate limiting and production metrics (Upstash/Postgres)
+- [ ] More publish targets (Instagram Reels, Facebook, regular YouTube)
+- [ ] End-to-end tests with mocked n8n/Supabase and render fixtures
+- [ ] n8n workflow status/last-error visibility in the project UI
+
+## Contributing
+
+1. Fork the repository and create a feature branch.
+2. Install dependencies and run the checks:
 
 ```bash
-npm test        # Vitest: schedule, products/top-N, API keys
+npm install
 npm run typecheck
+npm test
 npm run build
 ```
 
-The test suite covers cron/timezone next-run calculation and Vietnamese day labels, product
-parsing/overlay/top-N, and API-key hashing/prefix generation. Add integration tests against
-a Supabase project and a mock n8n webhook before production.
+3. Make focused changes. Add tests for schedule/product/API-key logic when behavior changes.
+4. Do not commit secrets, service role keys, or raw project API keys.
+5. Update the README/API docs if the contract or environment changes.
+6. Open a PR with a clear description, test evidence, and any migration/rollout notes.
 
-## Security notes
+By contributing you agree that your changes are licensed under the MIT License.
 
-- Never commit `.env.local` or real service role keys/API keys.
-- Raw project API keys are returned once; the database stores only SHA-256 hashes.
-- Webhook callbacks require a valid, non-revoked project API key.
-- The service role key is used only in server route handlers; do not expose it to clients.
-- Supabase RLS is enabled; the app mostly uses the service role for trusted operations.
-- Public storage buckets make generated media readable by URL. Use private buckets + signed
-  URLs if that is not acceptable.
-- Validate all inputs with Zod; cap list sizes and text lengths; rate-limit writes.
+## License
 
-## Known limitations
+MIT License
 
-- TikTok/YouTube posting, OAuth token refresh, and actual publish results are implemented by
-  the n8n workflow/credentials, not by a native app integration. The app passes the video
-  URL and targets and stores n8n's result.
-- Scheduling is orchestrated by n8n Schedule Triggers; the app stores/display schedule
-  config but does not run a cron itself. Keep n8n schedules in sync with project cron/timezone.
-- Rate limits are per-instance (in-memory) unless replaced with a shared store.
-- Edge TTS depends on the `edge-tts`/Python helper environment; Vbee requires credentials.
-- The app does not create n8n workflows or credentials automatically; users create/map them.
-- The community node's FFmpeg mapping bug (see the top note) must be patched/verified in n8n.
+Copyright (c) 2026 Video Maker Platform contributors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+## Acknowledgments
+
+- [n8n-nodes-video-maker](https://github.com/hungpt99-dev/n8n-nodes-video-maker) — the community node that renders slideshow videos.
+- [n8n](https://n8n.io/) — workflow orchestration, scheduling, and publish/webhook execution.
+- [Supabase](https://supabase.com/) — Postgres, Auth, and Storage.
+- [Vbee](https://vbee.ai/) — Vietnamese TTS API.
+- [Edge TTS / edge-tts](https://github.com/rany2/edge-tts) — fallback Vietnamese TTS.
+- [Resend](https://resend.com/) — email notifications.
+- [Tailwind CSS](https://tailwindcss.com/) and [shadcn/ui](https://ui.shadcn.com/) — UI styling and components.
+- [ffmpeg-static](https://www.npmjs.com/package/ffmpeg-static) — bundled FFmpeg binary for thumbnail extraction.
