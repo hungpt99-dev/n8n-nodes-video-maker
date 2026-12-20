@@ -8,10 +8,10 @@
       "displayName": "Images Source",
       "description": "Choose whether images are supplied as binary data or as URLs.",
       "options": {
-        "binaryData": {
+        "binary": {
           "displayName": "Binary Data"
         },
-        "urls": {
+        "url": {
           "displayName": "URLs"
         }
       }
@@ -30,7 +30,7 @@
       "displayName": "Audio Source",
       "description": "Choose whether audio is supplied as binary data, a URL, or omitted for a silent video.",
       "options": {
-        "binaryData": {
+        "binary": {
           "displayName": "Binary Data"
         },
         "url": {
@@ -245,7 +245,7 @@
       "displayName": "Watermark Source",
       "description": "Choose whether the watermark is binary data or a URL.",
       "options": {
-        "binaryData": {
+        "binary": {
           "displayName": "Binary Data"
         },
         "url": {

@@ -8,12 +8,16 @@ const nodesPath = path.join(__dirname, 'nodes');
 
 function copyNodes() {
   // Copy compiled node from build/ to dist/
-  return gulp.src(buildPath + '/nodes/VideoMaker/**/*').pipe(gulp.dest(distPath + '/nodes/VideoMaker'));
+  return gulp
+    .src(buildPath + '/nodes/VideoMaker/**/*')
+    .pipe(gulp.dest(distPath + '/nodes/VideoMaker'));
 }
 
 function copyIcons() {
   // Copy SVG icons and JSON from nodes/ to dist/ (tsc doesn't copy non-.ts files)
-  return gulp.src([nodesPath + '/**/*.svg', nodesPath + '/**/*.json']).pipe(gulp.dest(distPath + '/nodes'));
+  return gulp
+    .src([nodesPath + '/**/*.svg', nodesPath + '/**/*.json'])
+    .pipe(gulp.dest(distPath + '/nodes'));
 }
 
 function copyPackage() {
@@ -25,8 +29,21 @@ function copyLocaleFiles() {
   return gulp.src('locales/**/*').pipe(gulp.dest(distPath + '/locales'));
 }
 
-function copyTranslationFiles() {
+function copyNodeTranslations() {
+  // Copy the n8n node translation files next to the compiled node (local dev).
   return gulp.src('nodes/**/translations/**/*').pipe(gulp.dest(distPath + '/nodes'));
+}
+
+function copyEnTranslations() {
+  return gulp
+    .src('nodes/VideoMaker/translations/en/videoMaker.json')
+    .pipe(gulp.dest(path.join(distPath, 'translations', 'en', 'nodes')));
+}
+
+function copyViTranslations() {
+  return gulp
+    .src('nodes/VideoMaker/translations/vi/videoMaker.json')
+    .pipe(gulp.dest(path.join(distPath, 'translations', 'vi', 'nodes')));
 }
 
 function copyWorkflowTemplates() {
@@ -34,18 +51,23 @@ function copyWorkflowTemplates() {
 }
 
 function copyLocales() {
-  // Ship locale JSON, n8n translation files, and workflow templates in the right places.
-  return gulp.parallel(copyLocaleFiles, copyTranslationFiles, copyWorkflowTemplates);
+  // Kept for ad-hoc packaging; the build tasks above are authoritative.
+  return gulp.parallel(copyLocaleFiles, copyNodeTranslations, copyWorkflowTemplates);
 }
 
 function createZip() {
-  return gulp.src(distPath + '/**/*').pipe(zip('n8n-nodes-video-maker.zip')).pipe(gulp.dest(__dirname));
+  return gulp
+    .src(distPath + '/**/*')
+    .pipe(zip('n8n-nodes-video-maker.zip'))
+    .pipe(gulp.dest(__dirname));
 }
 
 const build = gulp.series(
   gulp.parallel(copyNodes, copyIcons, copyPackage),
   copyLocaleFiles,
-  copyTranslationFiles,
+  copyNodeTranslations,
+  copyEnTranslations,
+  copyViTranslations,
   copyWorkflowTemplates,
   createZip
 );

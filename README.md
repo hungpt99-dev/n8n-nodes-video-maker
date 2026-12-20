@@ -21,14 +21,28 @@ An n8n community node for creating video slideshows from images and audio using 
 
 ## i18n and localization
 
-User-facing text is externalized. The canonical flat locale files are:
+All user-facing text is externalized. The canonical locale files are:
 
 - `locales/en.json` — English (default)
 - `locales/vi.json` — Vietnamese
 
-Node metadata uses dot-notation keys from those files, for example `videoMaker.displayName` and `videoMaker.parameters.imagesSource.options.urls`. The compiled n8n translation files live in `nodes/VideoMaker/translations/{en,vi}/videoMaker.json` using n8n's node translation schema (`header` + `nodeView`).
+The node source references keys (`t('videoMaker.parameters.imagesSource.displayName')`) and resolves them at runtime, so the compiled description contains the English text (English is the fallback for every key). Error and log messages resolve in the n8n locale, falling back to English.
 
-Set the n8n default locale to `vi` (for example `N8N_DEFAULT_LOCALE=vi`) to use Vietnamese. Unknown keys fall back to English; the TypeScript helper in `lib/i18n.ts` also supports interpolation (`{message}`, `{url}`, etc.) and locale prefixes such as `vi-VN`.
+`npm run build` regenerates `nodes/VideoMaker/translations/{en,vi}/videoMaker.json` from the locale files and copies them to the path n8n loads for community packages:
+
+```
+dist/translations/<locale>/nodes/videoMaker.json
+```
+
+Those files use n8n's node translation schema (`header` + `nodeView`) and are generated — edit `locales/*.json`, never the translations directly.
+
+To use Vietnamese in the editor, set `N8N_DEFAULT_LOCALE=vi` (self-hosted) or select the interface language; node parameters, option names, and error messages render in Vietnamese.
+
+Verify everything (build + 29 tests) with:
+
+```bash
+npm run build:prod
+```
 
 ## Workflow templates
 

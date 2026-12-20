@@ -2,40 +2,32 @@
   "videoMaker.displayName": "Video Maker",
   "videoMaker.description": "Tạo video slideshow từ ảnh và âm thanh bằng FFmpeg",
   "videoMaker.defaults.name": "Video Maker",
-
   "videoMaker.parameters.imagesSource.displayName": "Nguồn ảnh",
   "videoMaker.parameters.imagesSource.description": "Chọn ảnh được cung cấp dưới dạng binary data hoặc URL.",
-  "videoMaker.parameters.imagesSource.options.binaryData": "Binary Data",
-  "videoMaker.parameters.imagesSource.options.urls": "URLs",
-
+  "videoMaker.parameters.imagesSource.options.binary": "Binary Data",
+  "videoMaker.parameters.imagesSource.options.url": "URLs",
   "videoMaker.parameters.imagesBinaryProperty.displayName": "Thuộc tính binary",
   "videoMaker.parameters.imagesBinaryProperty.description": "Thuộc tính binary đầu vào chứa ảnh.",
   "videoMaker.parameters.imagesBinaryProperty.placeholder": "data",
-
   "videoMaker.parameters.imageUrls.displayName": "URL ảnh",
   "videoMaker.parameters.imageUrls.description": "Mỗi dòng một URL ảnh, hoặc một mảng JSON chứa các URL.",
   "videoMaker.parameters.imageUrls.placeholder": "https://example.com/image-1.jpg\nhttps://example.com/image-2.jpg",
-
   "videoMaker.parameters.audioSource.displayName": "Nguồn âm thanh",
   "videoMaker.parameters.audioSource.description": "Chọn âm thanh dưới dạng binary data, URL, hoặc bỏ qua để có video không tiếng.",
-  "videoMaker.parameters.audioSource.options.binaryData": "Binary Data",
+  "videoMaker.parameters.audioSource.options.binary": "Binary Data",
   "videoMaker.parameters.audioSource.options.url": "URL",
   "videoMaker.parameters.audioSource.options.none": "Không (video im lặng)",
-
   "videoMaker.parameters.audioBinaryProperty.displayName": "Thuộc tính binary âm thanh",
   "videoMaker.parameters.audioBinaryProperty.description": "Thuộc tính binary đầu vào chứa file âm thanh.",
   "videoMaker.parameters.audioBinaryProperty.placeholder": "data",
-
   "videoMaker.parameters.audioUrl.displayName": "URL âm thanh",
   "videoMaker.parameters.audioUrl.description": "URL của file âm thanh (MP3, WAV, AAC, OGG hoặc M4A).",
   "videoMaker.parameters.audioUrl.placeholder": "https://example.com/audio.mp3",
-
   "videoMaker.parameters.outputFormat.displayName": "Định dạng đầu ra",
   "videoMaker.parameters.outputFormat.description": "Container và codec video đầu ra.",
   "videoMaker.parameters.outputFormat.options.mp4-h264": "MP4 (H.264)",
   "videoMaker.parameters.outputFormat.options.mp4-h265": "MP4 (H.265)",
   "videoMaker.parameters.outputFormat.options.webm": "WebM",
-
   "videoMaker.parameters.resolution.displayName": "Độ phân giải",
   "videoMaker.parameters.resolution.description": "Độ phân giải đầu ra theo cấu hình hoặc kích thước tuỳ chỉnh.",
   "videoMaker.parameters.resolution.options.480p": "480p",
@@ -44,40 +36,32 @@
   "videoMaker.parameters.resolution.options.vertical-9-16": "Dọc 9:16",
   "videoMaker.parameters.resolution.options.square-1-1": "Vuông 1:1",
   "videoMaker.parameters.resolution.options.custom": "Tuỳ chỉnh",
-
   "videoMaker.parameters.customWidth.displayName": "Chiều rộng tuỳ chỉnh",
   "videoMaker.parameters.customWidth.description": "Chiều rộng đầu ra bằng pixel khi Độ phân giải là Tuỳ chỉnh.",
   "videoMaker.parameters.customWidth.placeholder": "1920",
-
   "videoMaker.parameters.customHeight.displayName": "Chiều cao tuỳ chỉnh",
   "videoMaker.parameters.customHeight.description": "Chiều cao đầu ra bằng pixel khi Độ phân giải là Tuỳ chỉnh.",
   "videoMaker.parameters.customHeight.placeholder": "1080",
-
   "videoMaker.parameters.quality.displayName": "Chất lượng",
   "videoMaker.parameters.quality.description": "Chất lượng mã hóa; cao hơn tạo file lớn và chậm hơn.",
   "videoMaker.parameters.quality.options.low": "Thấp",
   "videoMaker.parameters.quality.options.medium": "Trung bình",
   "videoMaker.parameters.quality.options.high": "Cao",
   "videoMaker.parameters.quality.options.ultra": "Siêu cao",
-
   "videoMaker.parameters.fps.displayName": "FPS",
   "videoMaker.parameters.fps.description": "Số khung hình mỗi giây của video đầu ra (1-120).",
   "videoMaker.parameters.fps.placeholder": "30",
-
   "videoMaker.parameters.durationMode.displayName": "Chế độ thời lượng",
   "videoMaker.parameters.durationMode.description": "Cách tính tổng thời lượng slideshow.",
   "videoMaker.parameters.durationMode.options.match-audio": "Khớp độ dài âm thanh",
   "videoMaker.parameters.durationMode.options.per-image-total": "Tổng thời lượng ảnh",
   "videoMaker.parameters.durationMode.options.custom": "Tuỳ chỉnh",
-
   "videoMaker.parameters.customDuration.displayName": "Thời lượng tuỳ chỉnh (giây)",
   "videoMaker.parameters.customDuration.description": "Tổng thời lượng video bằng giây khi Chế độ thời lượng là Tuỳ chỉnh.",
   "videoMaker.parameters.customDuration.placeholder": "10",
-
   "videoMaker.parameters.defaultImageDuration.displayName": "Thời lượng mặc định mỗi ảnh (giây)",
   "videoMaker.parameters.defaultImageDuration.description": "Số giây mỗi ảnh được hiển thị mặc định.",
   "videoMaker.parameters.defaultImageDuration.placeholder": "3",
-
   "videoMaker.parameters.defaultTransition.displayName": "Chuyển cảnh mặc định",
   "videoMaker.parameters.defaultTransition.description": "Hiệu ứng chuyển cảnh giữa các ảnh.",
   "videoMaker.parameters.defaultTransition.options.none": "Không",
@@ -95,18 +79,14 @@
   "videoMaker.parameters.defaultTransition.options.wipe-down": "Wipe xuống",
   "videoMaker.parameters.defaultTransition.options.rotate-clockwise": "Xoay theo chiều kim đồng hồ",
   "videoMaker.parameters.defaultTransition.options.rotate-counterclockwise": "Xoay ngược chiều kim đồng hồ",
-
   "videoMaker.parameters.transitionDuration.displayName": "Thời lượng chuyển cảnh (giây)",
   "videoMaker.parameters.transitionDuration.description": "Thời lượng mỗi chuyển cảnh bằng giây.",
   "videoMaker.parameters.transitionDuration.placeholder": "0.5",
-
   "videoMaker.parameters.kenBurnsEnabled.displayName": "Bật Ken Burns",
   "videoMaker.parameters.kenBurnsEnabled.description": "Thêm động cách pan hoặc zoom chậm cho từng ảnh.",
-
   "videoMaker.parameters.kenBurnsZoom.displayName": "Zoom Ken Burns",
   "videoMaker.parameters.kenBurnsZoom.description": "Hệ số zoom tối đa cho Ken Burns (1.0-3.0).",
   "videoMaker.parameters.kenBurnsZoom.placeholder": "1.2",
-
   "videoMaker.parameters.kenBurnsDirection.displayName": "Hướng Ken Burns",
   "videoMaker.parameters.kenBurnsDirection.description": "Hướng chuyển động của hiệu ứng Ken Burns.",
   "videoMaker.parameters.kenBurnsDirection.options.zoom-in": "Zoom in",
@@ -115,23 +95,18 @@
   "videoMaker.parameters.kenBurnsDirection.options.pan-right": "Pan phải",
   "videoMaker.parameters.kenBurnsDirection.options.pan-up": "Pan lên",
   "videoMaker.parameters.kenBurnsDirection.options.pan-down": "Pan xuống",
-
   "videoMaker.parameters.watermarkEnabled.displayName": "Bật watermark",
   "videoMaker.parameters.watermarkEnabled.description": "Thêm logo hoặc hình watermark vào video đầu ra.",
-
   "videoMaker.parameters.watermarkSource.displayName": "Nguồn watermark",
   "videoMaker.parameters.watermarkSource.description": "Chọn watermark dưới dạng binary data hoặc URL.",
-  "videoMaker.parameters.watermarkSource.options.binaryData": "Binary Data",
+  "videoMaker.parameters.watermarkSource.options.binary": "Binary Data",
   "videoMaker.parameters.watermarkSource.options.url": "URL",
-
   "videoMaker.parameters.watermarkBinaryProperty.displayName": "Thuộc tính binary watermark",
   "videoMaker.parameters.watermarkBinaryProperty.description": "Thuộc tính binary đầu vào chứa ảnh watermark.",
   "videoMaker.parameters.watermarkBinaryProperty.placeholder": "data",
-
   "videoMaker.parameters.watermarkUrl.displayName": "URL watermark",
   "videoMaker.parameters.watermarkUrl.description": "URL của ảnh watermark.",
   "videoMaker.parameters.watermarkUrl.placeholder": "https://example.com/logo.png",
-
   "videoMaker.parameters.watermarkPosition.displayName": "Vị trí watermark",
   "videoMaker.parameters.watermarkPosition.description": "Vị trí đặt watermark trên video.",
   "videoMaker.parameters.watermarkPosition.options.top-left": "Trên trái",
@@ -143,43 +118,32 @@
   "videoMaker.parameters.watermarkPosition.options.bottom-left": "Dưới trái",
   "videoMaker.parameters.watermarkPosition.options.bottom-center": "Dưới giữa",
   "videoMaker.parameters.watermarkPosition.options.bottom-right": "Dưới phải",
-
   "videoMaker.parameters.watermarkOpacity.displayName": "Độ mờ watermark",
   "videoMaker.parameters.watermarkOpacity.description": "Độ mờ watermark từ 0.1 đến 1.0.",
   "videoMaker.parameters.watermarkOpacity.placeholder": "0.8",
-
   "videoMaker.parameters.watermarkScale.displayName": "Scale watermark (%)",
   "videoMaker.parameters.watermarkScale.description": "Độ rộng watermark tính bằng % chiều rộng đầu ra.",
   "videoMaker.parameters.watermarkScale.placeholder": "20",
-
   "videoMaker.parameters.watermarkMargin.displayName": "Lề watermark",
   "videoMaker.parameters.watermarkMargin.description": "Lề tính bằng pixel từ mũi tên được chọn.",
   "videoMaker.parameters.watermarkMargin.placeholder": "10",
-
   "videoMaker.parameters.textOverlayEnabled.displayName": "Bật overlay chữ",
   "videoMaker.parameters.textOverlayEnabled.description": "Vẽ chữ lên video.",
-
   "videoMaker.parameters.textContent.displayName": "Nội dung chữ",
   "videoMaker.parameters.textContent.description": "Chữ được vẽ khi chưa dùng Text Per Image.",
   "videoMaker.parameters.textContent.placeholder": "Nội dung chữ của bạn",
-
   "videoMaker.parameters.textPerImage.displayName": "Chữ theo từng ảnh",
   "videoMaker.parameters.textPerImage.description": "Tùy chọn mảng JSON chứa chữ cho từng ảnh, ví dụ [{\"index\":0,\"text\":\"Hello\"}].",
-
   "videoMaker.parameters.fontName.displayName": "Tên font",
   "videoMaker.parameters.fontName.description": "Gia đình font dùng cho overlay chữ.",
   "videoMaker.parameters.fontName.placeholder": "Arial",
-
   "videoMaker.parameters.fontSize.displayName": "Cỡ chữ",
   "videoMaker.parameters.fontSize.description": "Cỡ chữ bằng pixel (8-200).",
   "videoMaker.parameters.fontSize.placeholder": "48",
-
   "videoMaker.parameters.fontColor.displayName": "Màu chữ",
   "videoMaker.parameters.fontColor.description": "Màu của chữ.",
-
   "videoMaker.parameters.fontPath.displayName": "Đường dẫn font",
   "videoMaker.parameters.fontPath.description": "Tùy chọn đường dẫn đến file font tuỳ chỉnh.",
-
   "videoMaker.parameters.textPosition.displayName": "Vị trí chữ",
   "videoMaker.parameters.textPosition.description": "Vị trí đặt chữ trên video.",
   "videoMaker.parameters.textPosition.options.top-left": "Trên trái",
@@ -192,13 +156,10 @@
   "videoMaker.parameters.textPosition.options.bottom-center": "Dưới giữa",
   "videoMaker.parameters.textPosition.options.bottom-right": "Dưới phải",
   "videoMaker.parameters.textPosition.options.custom": "Tuỳ chỉnh",
-
   "videoMaker.parameters.textX.displayName": "Text X",
   "videoMaker.parameters.textX.description": "Vị trí ngang tuỳ chỉnh bằng pixel khi Vị trí chữ là Custom.",
-
   "videoMaker.parameters.textY.displayName": "Text Y",
   "videoMaker.parameters.textY.description": "Vị trí dọc tuỳ chỉnh bằng pixel khi Vị trí chữ là Custom.",
-
   "videoMaker.parameters.textAnimation.displayName": "Hiệu ứng chữ",
   "videoMaker.parameters.textAnimation.description": "Hiệu ứng áp cho overlay chữ.",
   "videoMaker.parameters.textAnimation.options.none": "Không",
@@ -206,25 +167,19 @@
   "videoMaker.parameters.textAnimation.options.fade-out": "Fade out",
   "videoMaker.parameters.textAnimation.options.slide-in": "Slide in",
   "videoMaker.parameters.textAnimation.options.typewriter": "Typewriter",
-
   "videoMaker.parameters.animationDuration.displayName": "Thời lượng hiệu ứng (giây)",
   "videoMaker.parameters.animationDuration.description": "Thời lượng hiệu ứng chữ bằng giây.",
-
   "videoMaker.parameters.retryCount.displayName": "Số lần thử lại",
   "videoMaker.parameters.retryCount.description": "Số lần thử lại khi FFmpeg lỗi (0-10).",
-
   "videoMaker.parameters.retryDelay.displayName": "Đelay thử lại (ms)",
   "videoMaker.parameters.retryDelay.description": "Đelay giữa các lần thử lại bằng miligiây.",
-
   "videoMaker.parameters.logLevel.displayName": "Mức log",
   "videoMaker.parameters.logLevel.description": "Lượng log của FFmpeg và node.",
   "videoMaker.parameters.logLevel.options.none": "Không",
   "videoMaker.parameters.logLevel.options.basic": "Cơ bản",
   "videoMaker.parameters.logLevel.options.detailed": "Chi tiết",
-
   "videoMaker.parameters.cleanupTempFiles.displayName": "Dọn file tạm",
   "videoMaker.parameters.cleanupTempFiles.description": "Xóa file và thư mục tạm sau khi xử lý.",
-
   "videoMaker.errors.noImages": "Không có ảnh nào được cung cấp",
   "videoMaker.errors.imagesSourceRequired": "Cần nguồn ảnh (binary hoặc url)",
   "videoMaker.errors.imageUrlsRequired": "Cần ít nhất một URL ảnh khi nguồn là url",
@@ -292,6 +247,7 @@
   "videoMaker.errors.invalidKenBurns": "Zoom Ken Burns phải nằm trong khoảng 1.0 và 3.0",
   "videoMaker.errors.invalidWatermark": "Độ mờ watermark phải nằm trong khoảng 0.1 và 1.0",
   "videoMaker.errors.invalidText": "Cần có nội dung chữ hoặc chữ theo từng ảnh",
+  "videoMaker.errors.invalidTextPerImage": "Chữ theo từng ảnh không phải JSON hợp lệ: {message}",
   "videoMaker.errors.retryExhausted": "Video render thất bại sau {count} lần thử lại",
   "videoMaker.errors.cancelled": "Quá trình render video đã bị hủy",
   "videoMaker.logs.creatingVideo": "Đang tạo video bằng FFmpeg..."

@@ -7,10 +7,13 @@ import {
 } from 'n8n-workflow';
 import * as fs from 'fs';
 import * as path from 'path';
-import axios from 'axios';
+import axios, { type AxiosResponse } from 'axios';
 import { exec, execFile } from 'child_process';
+import ffmpegStatic from 'ffmpeg-static';
 import { createFFmpegCommand } from '../../lib/ffmpeg/commands';
 import { t, normalizeLocale } from '../../lib/i18n';
+import type { SupportedLocale } from '../../lib/i18n';
+import { validateImageUrl } from '../../lib/utils/validation';
 import type { ProcessedImage, VideoMakerOptions } from '../../lib/types';
 
 const RESOLUTION_PRESETS: Record<string, { width: number; height: number }> = {
@@ -42,332 +45,368 @@ const AUDIO_MIME_TYPES = new Set([
 
 export class VideoMaker implements INodeType {
   description: INodeTypeDescription = {
-    displayName: 'videoMaker.displayName',
+    displayName: t('videoMaker.displayName'),
     name: 'videoMaker',
     icon: 'file:videomaker.svg',
     group: ['transform'],
     version: 1,
-    description: 'videoMaker.description',
+    description: t('videoMaker.description'),
     defaults: { name: t('videoMaker.defaults.name') },
     inputs: ['main'],
     outputs: ['main'],
     credentials: [],
     properties: [
       {
-        displayName: 'videoMaker.parameters.imagesSource.displayName',
+        displayName: t('videoMaker.parameters.imagesSource.displayName'),
         name: 'imagesSource',
         type: 'options',
-        description: 'videoMaker.parameters.imagesSource.description',
+        description: t('videoMaker.parameters.imagesSource.description'),
         options: [
-          { name: 'videoMaker.parameters.imagesSource.options.binaryData', value: 'binary' },
-          { name: 'videoMaker.parameters.imagesSource.options.urls', value: 'url' },
+          { name: t('videoMaker.parameters.imagesSource.options.binary'), value: 'binary' },
+          { name: t('videoMaker.parameters.imagesSource.options.url'), value: 'url' },
         ],
         default: 'binary',
       },
       {
-        displayName: 'videoMaker.parameters.imagesBinaryProperty.displayName',
+        displayName: t('videoMaker.parameters.imagesBinaryProperty.displayName'),
         name: 'imagesBinaryProperty',
         type: 'string',
-        description: 'videoMaker.parameters.imagesBinaryProperty.description',
+        description: t('videoMaker.parameters.imagesBinaryProperty.description'),
         default: 'data',
-        placeholder: 'videoMaker.parameters.imagesBinaryProperty.placeholder',
+        placeholder: t('videoMaker.parameters.imagesBinaryProperty.placeholder'),
         displayOptions: { show: { imagesSource: ['binary'] } },
       },
       {
-        displayName: 'videoMaker.parameters.imageUrls.displayName',
+        displayName: t('videoMaker.parameters.imageUrls.displayName'),
         name: 'imageUrls',
         type: 'string',
         typeOptions: { rows: 5 },
-        description: 'videoMaker.parameters.imageUrls.description',
+        description: t('videoMaker.parameters.imageUrls.description'),
         default: '',
-        placeholder: 'videoMaker.parameters.imageUrls.placeholder',
+        placeholder: t('videoMaker.parameters.imageUrls.placeholder'),
         displayOptions: { show: { imagesSource: ['url'] } },
       },
       {
-        displayName: 'videoMaker.parameters.audioSource.displayName',
+        displayName: t('videoMaker.parameters.audioSource.displayName'),
         name: 'audioSource',
         type: 'options',
-        description: 'videoMaker.parameters.audioSource.description',
+        description: t('videoMaker.parameters.audioSource.description'),
         options: [
-          { name: 'videoMaker.parameters.audioSource.options.binaryData', value: 'binary' },
-          { name: 'videoMaker.parameters.audioSource.options.url', value: 'url' },
-          { name: 'videoMaker.parameters.audioSource.options.none', value: 'none' },
+          { name: t('videoMaker.parameters.audioSource.options.binary'), value: 'binary' },
+          { name: t('videoMaker.parameters.audioSource.options.url'), value: 'url' },
+          { name: t('videoMaker.parameters.audioSource.options.none'), value: 'none' },
         ],
         default: 'url',
       },
       {
-        displayName: 'videoMaker.parameters.audioBinaryProperty.displayName',
+        displayName: t('videoMaker.parameters.audioBinaryProperty.displayName'),
         name: 'audioBinaryProperty',
         type: 'string',
-        description: 'videoMaker.parameters.audioBinaryProperty.description',
+        description: t('videoMaker.parameters.audioBinaryProperty.description'),
         default: 'data',
-        placeholder: 'videoMaker.parameters.audioBinaryProperty.placeholder',
+        placeholder: t('videoMaker.parameters.audioBinaryProperty.placeholder'),
         displayOptions: { show: { audioSource: ['binary'] } },
       },
       {
-        displayName: 'videoMaker.parameters.audioUrl.displayName',
+        displayName: t('videoMaker.parameters.audioUrl.displayName'),
         name: 'audioUrl',
         type: 'string',
-        description: 'videoMaker.parameters.audioUrl.description',
+        description: t('videoMaker.parameters.audioUrl.description'),
         default: '',
-        placeholder: 'videoMaker.parameters.audioUrl.placeholder',
+        placeholder: t('videoMaker.parameters.audioUrl.placeholder'),
         displayOptions: { show: { audioSource: ['url'] } },
       },
       {
-        displayName: 'videoMaker.parameters.outputFormat.displayName',
+        displayName: t('videoMaker.parameters.outputFormat.displayName'),
         name: 'outputFormat',
         type: 'options',
-        description: 'videoMaker.parameters.outputFormat.description',
+        description: t('videoMaker.parameters.outputFormat.description'),
         options: [
-          { name: 'videoMaker.parameters.outputFormat.options.mp4-h264', value: 'mp4-h264' },
-          { name: 'videoMaker.parameters.outputFormat.options.mp4-h265', value: 'mp4-h265' },
-          { name: 'videoMaker.parameters.outputFormat.options.webm', value: 'webm' },
+          { name: t('videoMaker.parameters.outputFormat.options.mp4-h264'), value: 'mp4-h264' },
+          { name: t('videoMaker.parameters.outputFormat.options.mp4-h265'), value: 'mp4-h265' },
+          { name: t('videoMaker.parameters.outputFormat.options.webm'), value: 'webm' },
         ],
         default: 'mp4-h264',
       },
       {
-        displayName: 'videoMaker.parameters.resolution.displayName',
+        displayName: t('videoMaker.parameters.resolution.displayName'),
         name: 'resolution',
         type: 'options',
-        description: 'videoMaker.parameters.resolution.description',
+        description: t('videoMaker.parameters.resolution.description'),
         options: [
-          { name: 'videoMaker.parameters.resolution.options.480p', value: '480p' },
-          { name: 'videoMaker.parameters.resolution.options.720p', value: '720p' },
-          { name: 'videoMaker.parameters.resolution.options.1080p', value: '1080p' },
+          { name: t('videoMaker.parameters.resolution.options.480p'), value: '480p' },
+          { name: t('videoMaker.parameters.resolution.options.720p'), value: '720p' },
+          { name: t('videoMaker.parameters.resolution.options.1080p'), value: '1080p' },
           {
-            name: 'videoMaker.parameters.resolution.options.vertical-9-16',
+            name: t('videoMaker.parameters.resolution.options.vertical-9-16'),
             value: 'vertical-9-16',
           },
-          { name: 'videoMaker.parameters.resolution.options.square-1-1', value: 'square-1-1' },
-          { name: 'videoMaker.parameters.resolution.options.custom', value: 'custom' },
+          { name: t('videoMaker.parameters.resolution.options.square-1-1'), value: 'square-1-1' },
+          { name: t('videoMaker.parameters.resolution.options.custom'), value: 'custom' },
         ],
         default: '1080p',
       },
       {
-        displayName: 'videoMaker.parameters.customWidth.displayName',
+        displayName: t('videoMaker.parameters.customWidth.displayName'),
         name: 'customWidth',
         type: 'number',
-        description: 'videoMaker.parameters.customWidth.description',
+        description: t('videoMaker.parameters.customWidth.description'),
         default: 1920,
-        placeholder: 'videoMaker.parameters.customWidth.placeholder',
+        placeholder: t('videoMaker.parameters.customWidth.placeholder'),
         displayOptions: { show: { resolution: ['custom'] } },
       },
       {
-        displayName: 'videoMaker.parameters.customHeight.displayName',
+        displayName: t('videoMaker.parameters.customHeight.displayName'),
         name: 'customHeight',
         type: 'number',
-        description: 'videoMaker.parameters.customHeight.description',
+        description: t('videoMaker.parameters.customHeight.description'),
         default: 1080,
-        placeholder: 'videoMaker.parameters.customHeight.placeholder',
+        placeholder: t('videoMaker.parameters.customHeight.placeholder'),
         displayOptions: { show: { resolution: ['custom'] } },
       },
       {
-        displayName: 'videoMaker.parameters.quality.displayName',
+        displayName: t('videoMaker.parameters.quality.displayName'),
         name: 'quality',
         type: 'options',
-        description: 'videoMaker.parameters.quality.description',
+        description: t('videoMaker.parameters.quality.description'),
         options: [
-          { name: 'videoMaker.parameters.quality.options.low', value: 'low' },
-          { name: 'videoMaker.parameters.quality.options.medium', value: 'medium' },
-          { name: 'videoMaker.parameters.quality.options.high', value: 'high' },
-          { name: 'videoMaker.parameters.quality.options.ultra', value: 'ultra' },
+          { name: t('videoMaker.parameters.quality.options.low'), value: 'low' },
+          { name: t('videoMaker.parameters.quality.options.medium'), value: 'medium' },
+          { name: t('videoMaker.parameters.quality.options.high'), value: 'high' },
+          { name: t('videoMaker.parameters.quality.options.ultra'), value: 'ultra' },
         ],
         default: 'medium',
       },
       {
-        displayName: 'videoMaker.parameters.fps.displayName',
+        displayName: t('videoMaker.parameters.fps.displayName'),
         name: 'fps',
         type: 'number',
-        description: 'videoMaker.parameters.fps.description',
+        description: t('videoMaker.parameters.fps.description'),
         default: 30,
-        placeholder: 'videoMaker.parameters.fps.placeholder',
+        placeholder: t('videoMaker.parameters.fps.placeholder'),
         typeOptions: { min: 1, max: 120 },
       },
       {
-        displayName: 'videoMaker.parameters.durationMode.displayName',
+        displayName: t('videoMaker.parameters.durationMode.displayName'),
         name: 'durationMode',
         type: 'options',
-        description: 'videoMaker.parameters.durationMode.description',
+        description: t('videoMaker.parameters.durationMode.description'),
         options: [
-          { name: 'videoMaker.parameters.durationMode.options.match-audio', value: 'match-audio' },
           {
-            name: 'videoMaker.parameters.durationMode.options.per-image-total',
+            name: t('videoMaker.parameters.durationMode.options.match-audio'),
+            value: 'match-audio',
+          },
+          {
+            name: t('videoMaker.parameters.durationMode.options.per-image-total'),
             value: 'per-image-total',
           },
-          { name: 'videoMaker.parameters.durationMode.options.custom', value: 'custom' },
+          { name: t('videoMaker.parameters.durationMode.options.custom'), value: 'custom' },
         ],
         default: 'match-audio',
       },
       {
-        displayName: 'videoMaker.parameters.customDuration.displayName',
+        displayName: t('videoMaker.parameters.customDuration.displayName'),
         name: 'customDuration',
         type: 'number',
-        description: 'videoMaker.parameters.customDuration.description',
+        description: t('videoMaker.parameters.customDuration.description'),
         default: 10,
-        placeholder: 'videoMaker.parameters.customDuration.placeholder',
+        placeholder: t('videoMaker.parameters.customDuration.placeholder'),
         displayOptions: { show: { durationMode: ['custom'] } },
       },
       {
-        displayName: 'videoMaker.parameters.defaultImageDuration.displayName',
+        displayName: t('videoMaker.parameters.defaultImageDuration.displayName'),
         name: 'defaultImageDuration',
         type: 'number',
-        description: 'videoMaker.parameters.defaultImageDuration.description',
+        description: t('videoMaker.parameters.defaultImageDuration.description'),
         default: 3,
-        placeholder: 'videoMaker.parameters.defaultImageDuration.placeholder',
+        placeholder: t('videoMaker.parameters.defaultImageDuration.placeholder'),
         typeOptions: { min: 0.1, step: 0.1 },
       },
       {
-        displayName: 'videoMaker.parameters.defaultTransition.displayName',
+        displayName: t('videoMaker.parameters.defaultTransition.displayName'),
         name: 'defaultTransition',
         type: 'options',
-        description: 'videoMaker.parameters.defaultTransition.description',
+        description: t('videoMaker.parameters.defaultTransition.description'),
         options: [
-          { name: 'videoMaker.parameters.defaultTransition.options.none', value: 'none' },
-          { name: 'videoMaker.parameters.defaultTransition.options.fade', value: 'fade' },
+          { name: t('videoMaker.parameters.defaultTransition.options.none'), value: 'none' },
+          { name: t('videoMaker.parameters.defaultTransition.options.fade'), value: 'fade' },
           {
-            name: 'videoMaker.parameters.defaultTransition.options.slide-left',
+            name: t('videoMaker.parameters.defaultTransition.options.slide-left'),
             value: 'slide-left',
           },
           {
-            name: 'videoMaker.parameters.defaultTransition.options.slide-right',
+            name: t('videoMaker.parameters.defaultTransition.options.slide-right'),
             value: 'slide-right',
           },
-          { name: 'videoMaker.parameters.defaultTransition.options.slide-up', value: 'slide-up' },
           {
-            name: 'videoMaker.parameters.defaultTransition.options.slide-down',
+            name: t('videoMaker.parameters.defaultTransition.options.slide-up'),
+            value: 'slide-up',
+          },
+          {
+            name: t('videoMaker.parameters.defaultTransition.options.slide-down'),
             value: 'slide-down',
           },
-          { name: 'videoMaker.parameters.defaultTransition.options.dissolve', value: 'dissolve' },
-          { name: 'videoMaker.parameters.defaultTransition.options.zoom-in', value: 'zoom-in' },
-          { name: 'videoMaker.parameters.defaultTransition.options.zoom-out', value: 'zoom-out' },
-          { name: 'videoMaker.parameters.defaultTransition.options.wipe-left', value: 'wipe-left' },
           {
-            name: 'videoMaker.parameters.defaultTransition.options.wipe-right',
+            name: t('videoMaker.parameters.defaultTransition.options.dissolve'),
+            value: 'dissolve',
+          },
+          { name: t('videoMaker.parameters.defaultTransition.options.zoom-in'), value: 'zoom-in' },
+          {
+            name: t('videoMaker.parameters.defaultTransition.options.zoom-out'),
+            value: 'zoom-out',
+          },
+          {
+            name: t('videoMaker.parameters.defaultTransition.options.wipe-left'),
+            value: 'wipe-left',
+          },
+          {
+            name: t('videoMaker.parameters.defaultTransition.options.wipe-right'),
             value: 'wipe-right',
           },
-          { name: 'videoMaker.parameters.defaultTransition.options.wipe-up', value: 'wipe-up' },
-          { name: 'videoMaker.parameters.defaultTransition.options.wipe-down', value: 'wipe-down' },
+          { name: t('videoMaker.parameters.defaultTransition.options.wipe-up'), value: 'wipe-up' },
           {
-            name: 'videoMaker.parameters.defaultTransition.options.rotate-clockwise',
+            name: t('videoMaker.parameters.defaultTransition.options.wipe-down'),
+            value: 'wipe-down',
+          },
+          {
+            name: t('videoMaker.parameters.defaultTransition.options.rotate-clockwise'),
             value: 'rotate-clockwise',
           },
           {
-            name: 'videoMaker.parameters.defaultTransition.options.rotate-counterclockwise',
+            name: t('videoMaker.parameters.defaultTransition.options.rotate-counterclockwise'),
             value: 'rotate-counterclockwise',
           },
         ],
         default: 'fade',
       },
       {
-        displayName: 'videoMaker.parameters.transitionDuration.displayName',
+        displayName: t('videoMaker.parameters.transitionDuration.displayName'),
         name: 'transitionDuration',
         type: 'number',
-        description: 'videoMaker.parameters.transitionDuration.description',
+        description: t('videoMaker.parameters.transitionDuration.description'),
         default: 0.5,
-        placeholder: 'videoMaker.parameters.transitionDuration.placeholder',
+        placeholder: t('videoMaker.parameters.transitionDuration.placeholder'),
         typeOptions: { min: 0.1, step: 0.1 },
       },
       {
-        displayName: 'videoMaker.parameters.kenBurnsEnabled.displayName',
+        displayName: t('videoMaker.parameters.kenBurnsEnabled.displayName'),
         name: 'kenBurnsEnabled',
         type: 'boolean',
-        description: 'videoMaker.parameters.kenBurnsEnabled.description',
+        description: t('videoMaker.parameters.kenBurnsEnabled.description'),
         default: false,
       },
       {
-        displayName: 'videoMaker.parameters.kenBurnsZoom.displayName',
+        displayName: t('videoMaker.parameters.kenBurnsZoom.displayName'),
         name: 'kenBurnsZoom',
         type: 'number',
-        description: 'videoMaker.parameters.kenBurnsZoom.description',
+        description: t('videoMaker.parameters.kenBurnsZoom.description'),
         default: 1.2,
-        placeholder: 'videoMaker.parameters.kenBurnsZoom.placeholder',
+        placeholder: t('videoMaker.parameters.kenBurnsZoom.placeholder'),
         typeOptions: { min: 1.0, max: 3.0, step: 0.1 },
         displayOptions: { show: { kenBurnsEnabled: [true] } },
       },
       {
-        displayName: 'videoMaker.parameters.kenBurnsDirection.displayName',
+        displayName: t('videoMaker.parameters.kenBurnsDirection.displayName'),
         name: 'kenBurnsDirection',
         type: 'options',
-        description: 'videoMaker.parameters.kenBurnsDirection.description',
+        description: t('videoMaker.parameters.kenBurnsDirection.description'),
         options: [
-          { name: 'videoMaker.parameters.kenBurnsDirection.options.zoom-in', value: 'zoom-in' },
-          { name: 'videoMaker.parameters.kenBurnsDirection.options.zoom-out', value: 'zoom-out' },
-          { name: 'videoMaker.parameters.kenBurnsDirection.options.pan-left', value: 'pan-left' },
-          { name: 'videoMaker.parameters.kenBurnsDirection.options.pan-right', value: 'pan-right' },
-          { name: 'videoMaker.parameters.kenBurnsDirection.options.pan-up', value: 'pan-up' },
-          { name: 'videoMaker.parameters.kenBurnsDirection.options.pan-down', value: 'pan-down' },
+          { name: t('videoMaker.parameters.kenBurnsDirection.options.zoom-in'), value: 'zoom-in' },
+          {
+            name: t('videoMaker.parameters.kenBurnsDirection.options.zoom-out'),
+            value: 'zoom-out',
+          },
+          {
+            name: t('videoMaker.parameters.kenBurnsDirection.options.pan-left'),
+            value: 'pan-left',
+          },
+          {
+            name: t('videoMaker.parameters.kenBurnsDirection.options.pan-right'),
+            value: 'pan-right',
+          },
+          { name: t('videoMaker.parameters.kenBurnsDirection.options.pan-up'), value: 'pan-up' },
+          {
+            name: t('videoMaker.parameters.kenBurnsDirection.options.pan-down'),
+            value: 'pan-down',
+          },
         ],
         default: 'zoom-in',
         displayOptions: { show: { kenBurnsEnabled: [true] } },
       },
       {
-        displayName: 'videoMaker.parameters.watermarkEnabled.displayName',
+        displayName: t('videoMaker.parameters.watermarkEnabled.displayName'),
         name: 'watermarkEnabled',
         type: 'boolean',
-        description: 'videoMaker.parameters.watermarkEnabled.description',
+        description: t('videoMaker.parameters.watermarkEnabled.description'),
         default: false,
       },
       {
-        displayName: 'videoMaker.parameters.watermarkSource.displayName',
+        displayName: t('videoMaker.parameters.watermarkSource.displayName'),
         name: 'watermarkSource',
         type: 'options',
-        description: 'videoMaker.parameters.watermarkSource.description',
+        description: t('videoMaker.parameters.watermarkSource.description'),
         options: [
-          { name: 'videoMaker.parameters.watermarkSource.options.binaryData', value: 'binary' },
-          { name: 'videoMaker.parameters.watermarkSource.options.url', value: 'url' },
+          { name: t('videoMaker.parameters.watermarkSource.options.binary'), value: 'binary' },
+          { name: t('videoMaker.parameters.watermarkSource.options.url'), value: 'url' },
         ],
         default: 'url',
         displayOptions: { show: { watermarkEnabled: [true] } },
       },
       {
-        displayName: 'videoMaker.parameters.watermarkBinaryProperty.displayName',
+        displayName: t('videoMaker.parameters.watermarkBinaryProperty.displayName'),
         name: 'watermarkBinaryProperty',
         type: 'string',
-        description: 'videoMaker.parameters.watermarkBinaryProperty.description',
+        description: t('videoMaker.parameters.watermarkBinaryProperty.description'),
         default: 'data',
-        placeholder: 'videoMaker.parameters.watermarkBinaryProperty.placeholder',
+        placeholder: t('videoMaker.parameters.watermarkBinaryProperty.placeholder'),
         displayOptions: { show: { watermarkSource: ['binary'] } },
       },
       {
-        displayName: 'videoMaker.parameters.watermarkUrl.displayName',
+        displayName: t('videoMaker.parameters.watermarkUrl.displayName'),
         name: 'watermarkUrl',
         type: 'string',
-        description: 'videoMaker.parameters.watermarkUrl.description',
+        description: t('videoMaker.parameters.watermarkUrl.description'),
         default: '',
-        placeholder: 'videoMaker.parameters.watermarkUrl.placeholder',
+        placeholder: t('videoMaker.parameters.watermarkUrl.placeholder'),
         displayOptions: { show: { watermarkSource: ['url'] } },
       },
       {
-        displayName: 'videoMaker.parameters.watermarkPosition.displayName',
+        displayName: t('videoMaker.parameters.watermarkPosition.displayName'),
         name: 'watermarkPosition',
         type: 'options',
-        description: 'videoMaker.parameters.watermarkPosition.description',
+        description: t('videoMaker.parameters.watermarkPosition.description'),
         options: [
-          { name: 'videoMaker.parameters.watermarkPosition.options.top-left', value: 'top-left' },
           {
-            name: 'videoMaker.parameters.watermarkPosition.options.top-center',
+            name: t('videoMaker.parameters.watermarkPosition.options.top-left'),
+            value: 'top-left',
+          },
+          {
+            name: t('videoMaker.parameters.watermarkPosition.options.top-center'),
             value: 'top-center',
           },
-          { name: 'videoMaker.parameters.watermarkPosition.options.top-right', value: 'top-right' },
           {
-            name: 'videoMaker.parameters.watermarkPosition.options.center-left',
+            name: t('videoMaker.parameters.watermarkPosition.options.top-right'),
+            value: 'top-right',
+          },
+          {
+            name: t('videoMaker.parameters.watermarkPosition.options.center-left'),
             value: 'center-left',
           },
-          { name: 'videoMaker.parameters.watermarkPosition.options.center', value: 'center' },
+          { name: t('videoMaker.parameters.watermarkPosition.options.center'), value: 'center' },
           {
-            name: 'videoMaker.parameters.watermarkPosition.options.center-right',
+            name: t('videoMaker.parameters.watermarkPosition.options.center-right'),
             value: 'center-right',
           },
           {
-            name: 'videoMaker.parameters.watermarkPosition.options.bottom-left',
+            name: t('videoMaker.parameters.watermarkPosition.options.bottom-left'),
             value: 'bottom-left',
           },
           {
-            name: 'videoMaker.parameters.watermarkPosition.options.bottom-center',
+            name: t('videoMaker.parameters.watermarkPosition.options.bottom-center'),
             value: 'bottom-center',
           },
           {
-            name: 'videoMaker.parameters.watermarkPosition.options.bottom-right',
+            name: t('videoMaker.parameters.watermarkPosition.options.bottom-right'),
             value: 'bottom-right',
           },
         ],
@@ -375,194 +414,203 @@ export class VideoMaker implements INodeType {
         displayOptions: { show: { watermarkEnabled: [true] } },
       },
       {
-        displayName: 'videoMaker.parameters.watermarkOpacity.displayName',
+        displayName: t('videoMaker.parameters.watermarkOpacity.displayName'),
         name: 'watermarkOpacity',
         type: 'number',
-        description: 'videoMaker.parameters.watermarkOpacity.description',
+        description: t('videoMaker.parameters.watermarkOpacity.description'),
         default: 0.8,
-        placeholder: 'videoMaker.parameters.watermarkOpacity.placeholder',
+        placeholder: t('videoMaker.parameters.watermarkOpacity.placeholder'),
         typeOptions: { min: 0.1, max: 1.0, step: 0.1 },
         displayOptions: { show: { watermarkEnabled: [true] } },
       },
       {
-        displayName: 'videoMaker.parameters.watermarkScale.displayName',
+        displayName: t('videoMaker.parameters.watermarkScale.displayName'),
         name: 'watermarkScale',
         type: 'number',
-        description: 'videoMaker.parameters.watermarkScale.description',
+        description: t('videoMaker.parameters.watermarkScale.description'),
         default: 20,
-        placeholder: 'videoMaker.parameters.watermarkScale.placeholder',
+        placeholder: t('videoMaker.parameters.watermarkScale.placeholder'),
         typeOptions: { min: 1, max: 100 },
         displayOptions: { show: { watermarkEnabled: [true] } },
       },
       {
-        displayName: 'videoMaker.parameters.watermarkMargin.displayName',
+        displayName: t('videoMaker.parameters.watermarkMargin.displayName'),
         name: 'watermarkMargin',
         type: 'number',
-        description: 'videoMaker.parameters.watermarkMargin.description',
+        description: t('videoMaker.parameters.watermarkMargin.description'),
         default: 10,
-        placeholder: 'videoMaker.parameters.watermarkMargin.placeholder',
+        placeholder: t('videoMaker.parameters.watermarkMargin.placeholder'),
         displayOptions: { show: { watermarkEnabled: [true] } },
       },
       {
-        displayName: 'videoMaker.parameters.textOverlayEnabled.displayName',
+        displayName: t('videoMaker.parameters.textOverlayEnabled.displayName'),
         name: 'textOverlayEnabled',
         type: 'boolean',
-        description: 'videoMaker.parameters.textOverlayEnabled.description',
+        description: t('videoMaker.parameters.textOverlayEnabled.description'),
         default: false,
       },
       {
-        displayName: 'videoMaker.parameters.textContent.displayName',
+        displayName: t('videoMaker.parameters.textContent.displayName'),
         name: 'textContent',
         type: 'string',
-        description: 'videoMaker.parameters.textContent.description',
+        description: t('videoMaker.parameters.textContent.description'),
         default: '',
-        placeholder: 'videoMaker.parameters.textContent.placeholder',
+        placeholder: t('videoMaker.parameters.textContent.placeholder'),
         displayOptions: { show: { textOverlayEnabled: [true] } },
       },
       {
-        displayName: 'videoMaker.parameters.textPerImage.displayName',
+        displayName: t('videoMaker.parameters.textPerImage.displayName'),
         name: 'textPerImage',
         type: 'string',
-        description: 'videoMaker.parameters.textPerImage.description',
+        description: t('videoMaker.parameters.textPerImage.description'),
         default: '',
         displayOptions: { show: { textOverlayEnabled: [true] } },
       },
       {
-        displayName: 'videoMaker.parameters.fontName.displayName',
+        displayName: t('videoMaker.parameters.fontName.displayName'),
         name: 'fontName',
         type: 'string',
-        description: 'videoMaker.parameters.fontName.description',
+        description: t('videoMaker.parameters.fontName.description'),
         default: 'Arial',
-        placeholder: 'videoMaker.parameters.fontName.placeholder',
+        placeholder: t('videoMaker.parameters.fontName.placeholder'),
         displayOptions: { show: { textOverlayEnabled: [true] } },
       },
       {
-        displayName: 'videoMaker.parameters.fontSize.displayName',
+        displayName: t('videoMaker.parameters.fontSize.displayName'),
         name: 'fontSize',
         type: 'number',
-        description: 'videoMaker.parameters.fontSize.description',
+        description: t('videoMaker.parameters.fontSize.description'),
         default: 48,
-        placeholder: 'videoMaker.parameters.fontSize.placeholder',
+        placeholder: t('videoMaker.parameters.fontSize.placeholder'),
         typeOptions: { min: 8, max: 200 },
         displayOptions: { show: { textOverlayEnabled: [true] } },
       },
       {
-        displayName: 'videoMaker.parameters.fontColor.displayName',
+        displayName: t('videoMaker.parameters.fontColor.displayName'),
         name: 'fontColor',
         type: 'color',
-        description: 'videoMaker.parameters.fontColor.description',
+        description: t('videoMaker.parameters.fontColor.description'),
         default: '#FFFFFF',
         displayOptions: { show: { textOverlayEnabled: [true] } },
       },
       {
-        displayName: 'videoMaker.parameters.fontPath.displayName',
+        displayName: t('videoMaker.parameters.fontPath.displayName'),
         name: 'fontPath',
         type: 'string',
-        description: 'videoMaker.parameters.fontPath.description',
+        description: t('videoMaker.parameters.fontPath.description'),
         default: '',
         displayOptions: { show: { textOverlayEnabled: [true] } },
       },
       {
-        displayName: 'videoMaker.parameters.textPosition.displayName',
+        displayName: t('videoMaker.parameters.textPosition.displayName'),
         name: 'textPosition',
         type: 'options',
-        description: 'videoMaker.parameters.textPosition.description',
+        description: t('videoMaker.parameters.textPosition.description'),
         options: [
-          { name: 'videoMaker.parameters.textPosition.options.top-left', value: 'top-left' },
-          { name: 'videoMaker.parameters.textPosition.options.top-center', value: 'top-center' },
-          { name: 'videoMaker.parameters.textPosition.options.top-right', value: 'top-right' },
-          { name: 'videoMaker.parameters.textPosition.options.center-left', value: 'center-left' },
-          { name: 'videoMaker.parameters.textPosition.options.center', value: 'center' },
+          { name: t('videoMaker.parameters.textPosition.options.top-left'), value: 'top-left' },
+          { name: t('videoMaker.parameters.textPosition.options.top-center'), value: 'top-center' },
+          { name: t('videoMaker.parameters.textPosition.options.top-right'), value: 'top-right' },
           {
-            name: 'videoMaker.parameters.textPosition.options.center-right',
+            name: t('videoMaker.parameters.textPosition.options.center-left'),
+            value: 'center-left',
+          },
+          { name: t('videoMaker.parameters.textPosition.options.center'), value: 'center' },
+          {
+            name: t('videoMaker.parameters.textPosition.options.center-right'),
             value: 'center-right',
           },
-          { name: 'videoMaker.parameters.textPosition.options.bottom-left', value: 'bottom-left' },
           {
-            name: 'videoMaker.parameters.textPosition.options.bottom-center',
+            name: t('videoMaker.parameters.textPosition.options.bottom-left'),
+            value: 'bottom-left',
+          },
+          {
+            name: t('videoMaker.parameters.textPosition.options.bottom-center'),
             value: 'bottom-center',
           },
           {
-            name: 'videoMaker.parameters.textPosition.options.bottom-right',
+            name: t('videoMaker.parameters.textPosition.options.bottom-right'),
             value: 'bottom-right',
           },
-          { name: 'videoMaker.parameters.textPosition.options.custom', value: 'custom' },
+          { name: t('videoMaker.parameters.textPosition.options.custom'), value: 'custom' },
         ],
         default: 'bottom-center',
         displayOptions: { show: { textOverlayEnabled: [true] } },
       },
       {
-        displayName: 'videoMaker.parameters.textX.displayName',
+        displayName: t('videoMaker.parameters.textX.displayName'),
         name: 'textX',
         type: 'number',
-        description: 'videoMaker.parameters.textX.description',
+        description: t('videoMaker.parameters.textX.description'),
         default: 0,
         displayOptions: { show: { textPosition: ['custom'] } },
       },
       {
-        displayName: 'videoMaker.parameters.textY.displayName',
+        displayName: t('videoMaker.parameters.textY.displayName'),
         name: 'textY',
         type: 'number',
-        description: 'videoMaker.parameters.textY.description',
+        description: t('videoMaker.parameters.textY.description'),
         default: 0,
         displayOptions: { show: { textPosition: ['custom'] } },
       },
       {
-        displayName: 'videoMaker.parameters.textAnimation.displayName',
+        displayName: t('videoMaker.parameters.textAnimation.displayName'),
         name: 'textAnimation',
         type: 'options',
-        description: 'videoMaker.parameters.textAnimation.description',
+        description: t('videoMaker.parameters.textAnimation.description'),
         options: [
-          { name: 'videoMaker.parameters.textAnimation.options.none', value: 'none' },
-          { name: 'videoMaker.parameters.textAnimation.options.fade-in', value: 'fade-in' },
-          { name: 'videoMaker.parameters.textAnimation.options.fade-out', value: 'fade-out' },
-          { name: 'videoMaker.parameters.textAnimation.options.slide-in', value: 'slide-in' },
-          { name: 'videoMaker.parameters.textAnimation.options.typewriter', value: 'typewriter' },
+          { name: t('videoMaker.parameters.textAnimation.options.none'), value: 'none' },
+          { name: t('videoMaker.parameters.textAnimation.options.fade-in'), value: 'fade-in' },
+          { name: t('videoMaker.parameters.textAnimation.options.fade-out'), value: 'fade-out' },
+          { name: t('videoMaker.parameters.textAnimation.options.slide-in'), value: 'slide-in' },
+          {
+            name: t('videoMaker.parameters.textAnimation.options.typewriter'),
+            value: 'typewriter',
+          },
         ],
         default: 'none',
         displayOptions: { show: { textOverlayEnabled: [true] } },
       },
       {
-        displayName: 'videoMaker.parameters.animationDuration.displayName',
+        displayName: t('videoMaker.parameters.animationDuration.displayName'),
         name: 'animationDuration',
         type: 'number',
-        description: 'videoMaker.parameters.animationDuration.description',
+        description: t('videoMaker.parameters.animationDuration.description'),
         default: 0.5,
         displayOptions: { show: { textOverlayEnabled: [true] } },
       },
       {
-        displayName: 'videoMaker.parameters.retryCount.displayName',
+        displayName: t('videoMaker.parameters.retryCount.displayName'),
         name: 'retryCount',
         type: 'number',
-        description: 'videoMaker.parameters.retryCount.description',
+        description: t('videoMaker.parameters.retryCount.description'),
         default: 0,
         typeOptions: { min: 0, max: 10 },
       },
       {
-        displayName: 'videoMaker.parameters.retryDelay.displayName',
+        displayName: t('videoMaker.parameters.retryDelay.displayName'),
         name: 'retryDelay',
         type: 'number',
-        description: 'videoMaker.parameters.retryDelay.description',
+        description: t('videoMaker.parameters.retryDelay.description'),
         default: 1000,
         typeOptions: { min: 0 },
       },
       {
-        displayName: 'videoMaker.parameters.logLevel.displayName',
+        displayName: t('videoMaker.parameters.logLevel.displayName'),
         name: 'logLevel',
         type: 'options',
-        description: 'videoMaker.parameters.logLevel.description',
+        description: t('videoMaker.parameters.logLevel.description'),
         options: [
-          { name: 'videoMaker.parameters.logLevel.options.none', value: 'none' },
-          { name: 'videoMaker.parameters.logLevel.options.basic', value: 'basic' },
-          { name: 'videoMaker.parameters.logLevel.options.detailed', value: 'detailed' },
+          { name: t('videoMaker.parameters.logLevel.options.none'), value: 'none' },
+          { name: t('videoMaker.parameters.logLevel.options.basic'), value: 'basic' },
+          { name: t('videoMaker.parameters.logLevel.options.detailed'), value: 'detailed' },
         ],
         default: 'basic',
       },
       {
-        displayName: 'videoMaker.parameters.cleanupTempFiles.displayName',
+        displayName: t('videoMaker.parameters.cleanupTempFiles.displayName'),
         name: 'cleanupTempFiles',
         type: 'boolean',
-        description: 'videoMaker.parameters.cleanupTempFiles.description',
+        description: t('videoMaker.parameters.cleanupTempFiles.description'),
         default: true,
       },
     ] as INodeProperties[],
@@ -658,7 +706,8 @@ export class VideoMaker implements INodeType {
           textOverlayEnabled: this.getNodeParameter('textOverlayEnabled', itemIndex) as boolean,
           textContent: this.getNodeParameter('textContent', itemIndex) as string,
           textPerImage: parseTextPerImage(
-            this.getNodeParameter('textPerImage', itemIndex) as string
+            this.getNodeParameter('textPerImage', itemIndex) as string,
+            locale
           ),
           fontName: this.getNodeParameter('fontName', itemIndex) as string,
           fontSize: this.getNodeParameter('fontSize', itemIndex) as number,
@@ -698,6 +747,12 @@ export class VideoMaker implements INodeType {
         fs.mkdirSync(tmpDir, { recursive: true });
 
         const imagePaths: string[] = [];
+        if (options.imagesSource === 'url') {
+          for (const url of options.imageUrls) {
+            const result = validateImageUrl(url, locale);
+            if (!result.valid) throw new Error(result.errors[0]);
+          }
+        }
         if (options.imagesSource === 'binary') {
           const binaryData = items[itemIndex].binary?.[options.imagesBinaryProperty];
           if (!binaryData) {
@@ -723,6 +778,7 @@ export class VideoMaker implements INodeType {
           for (const url of options.imageUrls) {
             const filePath = path.join(tmpDir, `img_${imagePaths.length}.jpg`);
             const response = await axios.get(url, { responseType: 'arraybuffer', timeout: 30000 });
+            assertMediaType(response, 'image', locale);
             fs.writeFileSync(filePath, Buffer.from(response.data));
             imagePaths.push(filePath);
             tempFiles.push(filePath);
@@ -759,6 +815,7 @@ export class VideoMaker implements INodeType {
             responseType: 'arraybuffer',
             timeout: 30000,
           });
+          assertMediaType(response, 'audio', locale);
           fs.writeFileSync(audioPath, Buffer.from(response.data));
           tempFiles.push(audioPath);
         }
@@ -783,6 +840,7 @@ export class VideoMaker implements INodeType {
               responseType: 'arraybuffer',
               timeout: 30000,
             });
+            assertMediaType(response, 'image', locale);
             fs.writeFileSync(watermarkPath, Buffer.from(response.data));
             tempFiles.push(watermarkPath);
           }
@@ -866,13 +924,6 @@ export class VideoMaker implements INodeType {
           cleanup(tempFiles.concat([tmpDir]));
         }
       } catch (error) {
-        const message = error instanceof Error ? error.message : String(error);
-        result[0].push({
-          json: {
-            success: false,
-            error: t('videoMaker.errors.executionFailed', locale, { message }),
-          },
-        });
         if (tmpDir) {
           try {
             fs.rmSync(tmpDir, { recursive: true, force: true });
@@ -880,6 +931,8 @@ export class VideoMaker implements INodeType {
             // Best-effort cleanup; do not mask the original error.
           }
         }
+        // Throw so n8n marks the item/workflow as failed and retry logic applies.
+        throw error instanceof Error ? error : new Error(String(error));
       }
     }
 
@@ -887,42 +940,94 @@ export class VideoMaker implements INodeType {
   }
 }
 
-async function probeDuration(filePath: string): Promise<number> {
+function probeDuration(filePath: string): Promise<number> {
   return new Promise((resolve) => {
-    execFile(
-      'ffprobe',
-      [
-        '-v',
-        'error',
-        '-show_entries',
-        'format=duration',
-        '-of',
-        'default=noprint_wrappers=1:nokey=1',
-        filePath,
-      ],
-      (error, stdout) => {
-        if (error) {
-          resolve(0);
-          return;
-        }
-        const duration = Number.parseFloat(stdout);
-        resolve(Number.isFinite(duration) ? duration : 0);
+    const readWithFfprobe = () =>
+      new Promise<number>((resolveProbe) => {
+        execFile(
+          'ffprobe',
+          [
+            '-v',
+            'error',
+            '-show_entries',
+            'format=duration',
+            '-of',
+            'default=noprint_wrappers=1:nokey=1',
+            filePath,
+          ],
+          (error, stdout) => {
+            if (error) {
+              resolveProbe(0);
+              return;
+            }
+            const duration = Number.parseFloat(stdout);
+            resolveProbe(Number.isFinite(duration) ? duration : 0);
+          }
+        );
+      });
+
+    const readWithFfmpeg = () =>
+      new Promise<number>((resolveFfmpeg) => {
+        const binary = ffmpegStatic || 'ffmpeg';
+        execFile(binary, ['-i', filePath], (_error, _stdout, stderr) => {
+          const match = /Duration:\s*(\d+):(\d+):(\d+(?:\.\d+)?)/.exec(stderr ?? '');
+          if (!match) {
+            resolveFfmpeg(0);
+            return;
+          }
+          const hours = Number(match[1]);
+          const minutes = Number(match[2]);
+          const seconds = Number(match[3]);
+          resolveFfmpeg(hours * 3600 + minutes * 60 + seconds);
+        });
+      });
+
+    readWithFfprobe().then((duration) => {
+      if (duration > 0) {
+        resolve(duration);
+        return;
       }
-    );
+      // ffprobe is not always available (e.g. only ffmpeg-static is bundled).
+      readWithFfmpeg().then(resolve);
+    });
   });
 }
 
-function parseTextPerImage(value: string): Array<{ index: number; text: string }> {
+function parseTextPerImage(
+  value: string,
+  locale: SupportedLocale
+): Array<{ index: number; text: string }> {
   if (!value) return [];
   try {
     const parsed = JSON.parse(value);
-    return Array.isArray(parsed)
-      ? parsed
-          .filter((item) => item && typeof item.index === 'number' && typeof item.text === 'string')
-          .map((item) => ({ index: item.index, text: item.text }))
-      : [];
-  } catch {
-    return [];
+    if (!Array.isArray(parsed)) {
+      throw new Error('expected a JSON array');
+    }
+    return parsed
+      .filter((item) => item && typeof item.index === 'number' && typeof item.text === 'string')
+      .map((item) => ({ index: item.index, text: item.text }));
+  } catch (error) {
+    throw new Error(
+      t('videoMaker.errors.invalidTextPerImage', locale, {
+        message: error instanceof Error ? error.message : String(error),
+      })
+    );
+  }
+}
+
+function assertMediaType(
+  response: AxiosResponse,
+  expected: 'image' | 'audio',
+  locale: SupportedLocale
+): void {
+  const raw = response.headers?.['content-type'];
+  const contentType = Array.isArray(raw) ? raw[0] : raw;
+  if (typeof contentType !== 'string') return;
+
+  const mime = contentType.split(';')[0].trim().toLowerCase();
+  const expectedPrefix = expected === 'image' ? 'image/' : 'audio/';
+  if (!mime.startsWith(expectedPrefix)) {
+    throw new Error(t('videoMaker.errors.invalidContentType', locale, { contentType: mime }));
   }
 }
 

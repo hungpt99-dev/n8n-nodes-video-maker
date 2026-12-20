@@ -3,9 +3,6 @@ import {
   ResolutionPreset,
   TransitionType,
   KenBurnsDirection,
-  WatermarkPosition,
-  TextPosition,
-  TextAnimation,
   QualityPreset,
 } from '../types';
 import { t, normalizeLocale } from '../i18n';
@@ -40,8 +37,6 @@ const ALLOWED_AUDIO_MIME_TYPES = [
   'audio/ogg',
   'audio/m4a',
 ];
-
-const ALLOWED_VIDEO_MIME_TYPES = ['video/mp4', 'video/webm', 'video/quicktime'];
 
 const VALID_TRANSITIONS: TransitionType[] = [
   'none',
@@ -239,8 +234,11 @@ export function validateImageUrl(url: string, inputLocale: string = 'en'): Valid
   }
 
   const allowedExtensions = ['.jpg', '.jpeg', '.png', '.webp', '.gif', '.bmp'];
-  const extension = '.' + url.split('.').pop()?.toLowerCase();
-  if (!allowedExtensions.includes(extension)) {
+  // URLs without an extension are accepted; the downloaded Content-Type is
+  // checked at download time so extensionless CDN URLs keep working.
+  const basename = parsed.pathname.split('/').pop() ?? '';
+  const extension = basename.includes('.') ? `.${basename.split('.').pop()}` : '';
+  if (extension && !allowedExtensions.includes(extension)) {
     errors.push(l('imageExtension', { extensions: allowedExtensions.join(', ') }));
   }
 
@@ -274,8 +272,11 @@ export function validateAudioUrl(url: string, inputLocale: string = 'en'): Valid
   }
 
   const allowedExtensions = ['.mp3', '.wav', '.aac', '.ogg', '.m4a'];
-  const extension = '.' + url.split('.').pop()?.toLowerCase();
-  if (!allowedExtensions.includes(extension)) {
+  // URLs without an extension are accepted; the downloaded Content-Type is
+  // checked at download time so extensionless CDN URLs keep working.
+  const basename = parsed.pathname.split('/').pop() ?? '';
+  const extension = basename.includes('.') ? `.${basename.split('.').pop()}` : '';
+  if (extension && !allowedExtensions.includes(extension)) {
     errors.push(l('audioExtension', { extensions: allowedExtensions.join(', ') }));
   }
 

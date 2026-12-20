@@ -8,10 +8,10 @@
       "displayName": "Nguồn ảnh",
       "description": "Chọn ảnh được cung cấp dưới dạng binary data hoặc URL.",
       "options": {
-        "binaryData": {
+        "binary": {
           "displayName": "Binary Data"
         },
-        "urls": {
+        "url": {
           "displayName": "URLs"
         }
       }
@@ -30,7 +30,7 @@
       "displayName": "Nguồn âm thanh",
       "description": "Chọn âm thanh dưới dạng binary data, URL, hoặc bỏ qua để có video không tiếng.",
       "options": {
-        "binaryData": {
+        "binary": {
           "displayName": "Binary Data"
         },
         "url": {
@@ -245,7 +245,7 @@
       "displayName": "Nguồn watermark",
       "description": "Chọn watermark dưới dạng binary data hoặc URL.",
       "options": {
-        "binaryData": {
+        "binary": {
           "displayName": "Binary Data"
         },
         "url": {

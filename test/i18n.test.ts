@@ -3,12 +3,12 @@ import { interpolate, normalizeLocale, t } from '../lib/i18n';
 describe('i18n', () => {
   it('returns English by default', () => {
     expect(t('videoMaker.displayName')).toBe('Video Maker');
-    expect(t('videoMaker.parameters.imagesSource.options.urls')).toBe('URLs');
+    expect(t('videoMaker.parameters.imagesSource.options.url')).toBe('URLs');
   });
 
   it('returns Vietnamese for vi', () => {
     expect(t('videoMaker.displayName', 'vi')).toBe('Video Maker');
-    expect(t('videoMaker.parameters.imagesSource.options.urls', 'vi')).toBe('URLs');
+    expect(t('videoMaker.parameters.imagesSource.options.url', 'vi')).toBe('URLs');
     expect(t('videoMaker.errors.noImages', 'vi')).toBe('Không có ảnh nào được cung cấp');
   });
 
