@@ -37,8 +37,8 @@
     "nodes/**/translations"
   ],
   "scripts": {
-    "build": "tsc && gulp",
-    "build:prod": "tsc && gulp && npm run test",
+    "build": "node scripts/generate-node-translations.js && tsc && gulp",
+    "build:prod": "node scripts/generate-node-translations.js && tsc && gulp && npm run test",
     "dev": "tsc -w",
     "format": "prettier --write '**/*.ts'",
     "lint": "eslint nodes/**/*.ts lib/**/*.ts test/**/*.ts",

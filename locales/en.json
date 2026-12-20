@@ -2,40 +2,32 @@
   "videoMaker.displayName": "Video Maker",
   "videoMaker.description": "Create video slideshows from images and audio using FFmpeg",
   "videoMaker.defaults.name": "Video Maker",
-
   "videoMaker.parameters.imagesSource.displayName": "Images Source",
   "videoMaker.parameters.imagesSource.description": "Choose whether images are supplied as binary data or as URLs.",
-  "videoMaker.parameters.imagesSource.options.binaryData": "Binary Data",
-  "videoMaker.parameters.imagesSource.options.urls": "URLs",
-
+  "videoMaker.parameters.imagesSource.options.binary": "Binary Data",
+  "videoMaker.parameters.imagesSource.options.url": "URLs",
   "videoMaker.parameters.imagesBinaryProperty.displayName": "Binary Property",
   "videoMaker.parameters.imagesBinaryProperty.description": "Input binary property that contains the image.",
   "videoMaker.parameters.imagesBinaryProperty.placeholder": "data",
-
   "videoMaker.parameters.imageUrls.displayName": "Image URLs",
   "videoMaker.parameters.imageUrls.description": "One image URL per line, or a JSON array of URLs.",
   "videoMaker.parameters.imageUrls.placeholder": "https://example.com/image-1.jpg\nhttps://example.com/image-2.jpg",
-
   "videoMaker.parameters.audioSource.displayName": "Audio Source",
   "videoMaker.parameters.audioSource.description": "Choose whether audio is supplied as binary data, a URL, or omitted for a silent video.",
-  "videoMaker.parameters.audioSource.options.binaryData": "Binary Data",
+  "videoMaker.parameters.audioSource.options.binary": "Binary Data",
   "videoMaker.parameters.audioSource.options.url": "URL",
   "videoMaker.parameters.audioSource.options.none": "None (silent video)",
-
   "videoMaker.parameters.audioBinaryProperty.displayName": "Audio Binary Property",
   "videoMaker.parameters.audioBinaryProperty.description": "Input binary property that contains the audio file.",
   "videoMaker.parameters.audioBinaryProperty.placeholder": "data",
-
   "videoMaker.parameters.audioUrl.displayName": "Audio URL",
   "videoMaker.parameters.audioUrl.description": "URL of an audio file (MP3, WAV, AAC, OGG, or M4A).",
   "videoMaker.parameters.audioUrl.placeholder": "https://example.com/audio.mp3",
-
   "videoMaker.parameters.outputFormat.displayName": "Output Format",
   "videoMaker.parameters.outputFormat.description": "Video container and codec to produce.",
   "videoMaker.parameters.outputFormat.options.mp4-h264": "MP4 (H.264)",
   "videoMaker.parameters.outputFormat.options.mp4-h265": "MP4 (H.265)",
   "videoMaker.parameters.outputFormat.options.webm": "WebM",
-
   "videoMaker.parameters.resolution.displayName": "Resolution",
   "videoMaker.parameters.resolution.description": "Preset output resolution, or a custom width and height.",
   "videoMaker.parameters.resolution.options.480p": "480p",
@@ -44,40 +36,32 @@
   "videoMaker.parameters.resolution.options.vertical-9-16": "Vertical 9:16",
   "videoMaker.parameters.resolution.options.square-1-1": "Square 1:1",
   "videoMaker.parameters.resolution.options.custom": "Custom",
-
   "videoMaker.parameters.customWidth.displayName": "Custom Width",
   "videoMaker.parameters.customWidth.description": "Output width in pixels when Resolution is Custom.",
   "videoMaker.parameters.customWidth.placeholder": "1920",
-
   "videoMaker.parameters.customHeight.displayName": "Custom Height",
   "videoMaker.parameters.customHeight.description": "Output height in pixels when Resolution is Custom.",
   "videoMaker.parameters.customHeight.placeholder": "1080",
-
   "videoMaker.parameters.quality.displayName": "Quality",
   "videoMaker.parameters.quality.description": "Encoding quality. Higher quality produces larger files and slower renders.",
   "videoMaker.parameters.quality.options.low": "Low",
   "videoMaker.parameters.quality.options.medium": "Medium",
   "videoMaker.parameters.quality.options.high": "High",
   "videoMaker.parameters.quality.options.ultra": "Ultra",
-
   "videoMaker.parameters.fps.displayName": "FPS",
   "videoMaker.parameters.fps.description": "Frames per second for the output video (1-120).",
   "videoMaker.parameters.fps.placeholder": "30",
-
   "videoMaker.parameters.durationMode.displayName": "Duration Mode",
   "videoMaker.parameters.durationMode.description": "How the total slideshow duration is calculated.",
   "videoMaker.parameters.durationMode.options.match-audio": "Match Audio Length",
   "videoMaker.parameters.durationMode.options.per-image-total": "Sum of Images",
   "videoMaker.parameters.durationMode.options.custom": "Custom",
-
   "videoMaker.parameters.customDuration.displayName": "Custom Duration (s)",
   "videoMaker.parameters.customDuration.description": "Total video duration in seconds when Duration Mode is Custom.",
   "videoMaker.parameters.customDuration.placeholder": "10",
-
   "videoMaker.parameters.defaultImageDuration.displayName": "Default Image Duration (s)",
   "videoMaker.parameters.defaultImageDuration.description": "Seconds each image is shown by default.",
   "videoMaker.parameters.defaultImageDuration.placeholder": "3",
-
   "videoMaker.parameters.defaultTransition.displayName": "Default Transition",
   "videoMaker.parameters.defaultTransition.description": "Transition used between images.",
   "videoMaker.parameters.defaultTransition.options.none": "None",
@@ -95,18 +79,14 @@
   "videoMaker.parameters.defaultTransition.options.wipe-down": "Wipe Down",
   "videoMaker.parameters.defaultTransition.options.rotate-clockwise": "Rotate Clockwise",
   "videoMaker.parameters.defaultTransition.options.rotate-counterclockwise": "Rotate Counterclockwise",
-
   "videoMaker.parameters.transitionDuration.displayName": "Transition Duration (s)",
   "videoMaker.parameters.transitionDuration.description": "Duration of each transition in seconds.",
   "videoMaker.parameters.transitionDuration.placeholder": "0.5",
-
   "videoMaker.parameters.kenBurnsEnabled.displayName": "Enable Ken Burns",
   "videoMaker.parameters.kenBurnsEnabled.description": "Add a slow pan or zoom to each image.",
-
   "videoMaker.parameters.kenBurnsZoom.displayName": "Ken Burns Zoom",
   "videoMaker.parameters.kenBurnsZoom.description": "Maximum zoom factor for Ken Burns (1.0-3.0).",
   "videoMaker.parameters.kenBurnsZoom.placeholder": "1.2",
-
   "videoMaker.parameters.kenBurnsDirection.displayName": "Ken Burns Direction",
   "videoMaker.parameters.kenBurnsDirection.description": "Motion direction used by Ken Burns.",
   "videoMaker.parameters.kenBurnsDirection.options.zoom-in": "Zoom In",
@@ -115,23 +95,18 @@
   "videoMaker.parameters.kenBurnsDirection.options.pan-right": "Pan Right",
   "videoMaker.parameters.kenBurnsDirection.options.pan-up": "Pan Up",
   "videoMaker.parameters.kenBurnsDirection.options.pan-down": "Pan Down",
-
   "videoMaker.parameters.watermarkEnabled.displayName": "Enable Watermark",
   "videoMaker.parameters.watermarkEnabled.description": "Add a logo or image watermark to the output.",
-
   "videoMaker.parameters.watermarkSource.displayName": "Watermark Source",
   "videoMaker.parameters.watermarkSource.description": "Choose whether the watermark is binary data or a URL.",
-  "videoMaker.parameters.watermarkSource.options.binaryData": "Binary Data",
+  "videoMaker.parameters.watermarkSource.options.binary": "Binary Data",
   "videoMaker.parameters.watermarkSource.options.url": "URL",
-
   "videoMaker.parameters.watermarkBinaryProperty.displayName": "Watermark Binary Property",
   "videoMaker.parameters.watermarkBinaryProperty.description": "Input binary property that contains the watermark image.",
   "videoMaker.parameters.watermarkBinaryProperty.placeholder": "data",
-
   "videoMaker.parameters.watermarkUrl.displayName": "Watermark URL",
   "videoMaker.parameters.watermarkUrl.description": "URL of the watermark image.",
   "videoMaker.parameters.watermarkUrl.placeholder": "https://example.com/logo.png",
-
   "videoMaker.parameters.watermarkPosition.displayName": "Watermark Position",
   "videoMaker.parameters.watermarkPosition.description": "Placement of the watermark on the video.",
   "videoMaker.parameters.watermarkPosition.options.top-left": "Top Left",
@@ -143,43 +118,32 @@
   "videoMaker.parameters.watermarkPosition.options.bottom-left": "Bottom Left",
   "videoMaker.parameters.watermarkPosition.options.bottom-center": "Bottom Center",
   "videoMaker.parameters.watermarkPosition.options.bottom-right": "Bottom Right",
-
   "videoMaker.parameters.watermarkOpacity.displayName": "Watermark Opacity",
   "videoMaker.parameters.watermarkOpacity.description": "Watermark opacity from 0.1 to 1.0.",
   "videoMaker.parameters.watermarkOpacity.placeholder": "0.8",
-
   "videoMaker.parameters.watermarkScale.displayName": "Watermark Scale (%)",
   "videoMaker.parameters.watermarkScale.description": "Watermark width as a percentage of the output width.",
   "videoMaker.parameters.watermarkScale.placeholder": "20",
-
   "videoMaker.parameters.watermarkMargin.displayName": "Watermark Margin",
   "videoMaker.parameters.watermarkMargin.description": "Margin in pixels from the selected edge.",
   "videoMaker.parameters.watermarkMargin.placeholder": "10",
-
   "videoMaker.parameters.textOverlayEnabled.displayName": "Enable Text Overlay",
   "videoMaker.parameters.textOverlayEnabled.description": "Draw text over the video.",
-
   "videoMaker.parameters.textContent.displayName": "Text Content",
   "videoMaker.parameters.textContent.description": "Text to draw when Text Per Image is empty.",
-  "videoMaker.parameters.textContent.placeholder": "Your text here", 
-
+  "videoMaker.parameters.textContent.placeholder": "Your text here",
   "videoMaker.parameters.textPerImage.displayName": "Text Per Image",
   "videoMaker.parameters.textPerImage.description": "Optional JSON array of per-image texts, e.g. [{\"index\":0,\"text\":\"Hello\"}].",
-
   "videoMaker.parameters.fontName.displayName": "Font Name",
   "videoMaker.parameters.fontName.description": "Font family used for the text overlay.",
   "videoMaker.parameters.fontName.placeholder": "Arial",
-
   "videoMaker.parameters.fontSize.displayName": "Font Size",
   "videoMaker.parameters.fontSize.description": "Font size in pixels (8-200).",
   "videoMaker.parameters.fontSize.placeholder": "48",
-
   "videoMaker.parameters.fontColor.displayName": "Font Color",
   "videoMaker.parameters.fontColor.description": "Text color.",
-
   "videoMaker.parameters.fontPath.displayName": "Font Path",
   "videoMaker.parameters.fontPath.description": "Optional path to a custom font file.",
-
   "videoMaker.parameters.textPosition.displayName": "Text Position",
   "videoMaker.parameters.textPosition.description": "Placement of the text on the video.",
   "videoMaker.parameters.textPosition.options.top-left": "Top Left",
@@ -192,13 +156,10 @@
   "videoMaker.parameters.textPosition.options.bottom-center": "Bottom Center",
   "videoMaker.parameters.textPosition.options.bottom-right": "Bottom Right",
   "videoMaker.parameters.textPosition.options.custom": "Custom",
-
   "videoMaker.parameters.textX.displayName": "Text X",
   "videoMaker.parameters.textX.description": "Custom horizontal position in pixels when Text Position is Custom.",
-
   "videoMaker.parameters.textY.displayName": "Text Y",
   "videoMaker.parameters.textY.description": "Custom vertical position in pixels when Text Position is Custom.",
-
   "videoMaker.parameters.textAnimation.displayName": "Text Animation",
   "videoMaker.parameters.textAnimation.description": "Animation applied to the text overlay.",
   "videoMaker.parameters.textAnimation.options.none": "None",
@@ -206,25 +167,19 @@
   "videoMaker.parameters.textAnimation.options.fade-out": "Fade Out",
   "videoMaker.parameters.textAnimation.options.slide-in": "Slide In",
   "videoMaker.parameters.textAnimation.options.typewriter": "Typewriter",
-
   "videoMaker.parameters.animationDuration.displayName": "Animation Duration (s)",
   "videoMaker.parameters.animationDuration.description": "Duration of the text animation in seconds.",
-
   "videoMaker.parameters.retryCount.displayName": "Retry Count",
   "videoMaker.parameters.retryCount.description": "Number of retry attempts when FFmpeg fails (0-10).",
-
   "videoMaker.parameters.retryDelay.displayName": "Retry Delay (ms)",
   "videoMaker.parameters.retryDelay.description": "Delay between retry attempts in milliseconds.",
-
   "videoMaker.parameters.logLevel.displayName": "Log Level",
   "videoMaker.parameters.logLevel.description": "Amount of FFmpeg and node logging.",
   "videoMaker.parameters.logLevel.options.none": "None",
   "videoMaker.parameters.logLevel.options.basic": "Basic",
   "videoMaker.parameters.logLevel.options.detailed": "Detailed",
-
   "videoMaker.parameters.cleanupTempFiles.displayName": "Cleanup Temp Files",
   "videoMaker.parameters.cleanupTempFiles.description": "Remove temporary files and folders after processing.",
-
   "videoMaker.errors.noImages": "No images provided",
   "videoMaker.errors.imagesSourceRequired": "Images source is required (binary or url)",
   "videoMaker.errors.imageUrlsRequired": "At least one image URL is required when source is url",
@@ -292,6 +247,7 @@
   "videoMaker.errors.invalidKenBurns": "Ken Burns zoom must be between 1.0 and 3.0",
   "videoMaker.errors.invalidWatermark": "Watermark opacity must be between 0.1 and 1.0",
   "videoMaker.errors.invalidText": "Text content or per-image text is required",
+  "videoMaker.errors.invalidTextPerImage": "Text per image is not valid JSON: {message}",
   "videoMaker.errors.retryExhausted": "Video rendering failed after {count} retries",
   "videoMaker.errors.cancelled": "Video rendering was cancelled",
   "videoMaker.logs.creatingVideo": "Creating video with FFmpeg..."

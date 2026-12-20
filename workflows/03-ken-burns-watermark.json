@@ -58,7 +58,7 @@
       },
       "id": "video-maker",
       "name": "Video Maker",
-      "type": "n8n-nodes-video-maker",
+      "type": "n8n-nodes-video-maker.videoMaker",
       "typeVersion": 1,
       "position": [240, 0]
     },
