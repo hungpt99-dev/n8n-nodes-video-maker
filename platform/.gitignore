@@ -1,0 +1,15 @@
+node_modules
+.next
+out
+.env
+.env.local
+.env.*.local
+.data
+.mock
+public/tts
+public/task-thumbnails
+*.tsbuildinfo
+.DS_Store
+npm-debug.log*
+.vercel
+coverage
