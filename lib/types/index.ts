@@ -1,15 +1,10 @@
-import {
-  IExecuteFunctions,
-  INodeExecutionData,
-  INodeProperties,
-  IBinaryData,
-} from 'n8n-workflow';
+import { IExecuteFunctions, INodeExecutionData, INodeProperties, IBinaryData } from 'n8n-workflow';
 
 export interface VideoMakerOptions {
   imagesSource: 'binary' | 'url';
   imagesBinaryProperty: string;
   imageUrls: string[];
-  audioSource: 'binary' | 'url';
+  audioSource: 'binary' | 'url' | 'none';
   audioBinaryProperty: string;
   audioUrl: string;
   outputFormat: 'mp4-h264' | 'mp4-h265' | 'webm';
@@ -72,7 +67,10 @@ export const RESOLUTION_PRESETS: Record<ResolutionPreset, Resolution> = {
 
 export type QualityPreset = 'low' | 'medium' | 'high' | 'ultra';
 
-export const QUALITY_PRESETS: Record<QualityPreset, { videoBitrate: string; audioBitrate: string; crf: number }> = {
+export const QUALITY_PRESETS: Record<
+  QualityPreset,
+  { videoBitrate: string; audioBitrate: string; crf: number }
+> = {
   low: { videoBitrate: '2M', audioBitrate: '128k', crf: 28 },
   medium: { videoBitrate: '5M', audioBitrate: '192k', crf: 23 },
   high: { videoBitrate: '10M', audioBitrate: '256k', crf: 18 },

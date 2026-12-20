@@ -1,0 +1,442 @@
+{
+  "header": {
+    "displayName": "Video Maker",
+    "description": "Tạo video slideshow từ ảnh và âm thanh bằng FFmpeg"
+  },
+  "nodeView": {
+    "imagesSource": {
+      "displayName": "Nguồn ảnh",
+      "description": "Chọn ảnh được cung cấp dưới dạng binary data hoặc URL.",
+      "options": {
+        "binaryData": {
+          "displayName": "Binary Data"
+        },
+        "urls": {
+          "displayName": "URLs"
+        }
+      }
+    },
+    "imagesBinaryProperty": {
+      "displayName": "Thuộc tính binary",
+      "description": "Thuộc tính binary đầu vào chứa ảnh.",
+      "placeholder": "data"
+    },
+    "imageUrls": {
+      "displayName": "URL ảnh",
+      "description": "Mỗi dòng một URL ảnh, hoặc một mảng JSON chứa các URL.",
+      "placeholder": "https://example.com/image-1.jpg\nhttps://example.com/image-2.jpg"
+    },
+    "audioSource": {
+      "displayName": "Nguồn âm thanh",
+      "description": "Chọn âm thanh dưới dạng binary data, URL, hoặc bỏ qua để có video không tiếng.",
+      "options": {
+        "binaryData": {
+          "displayName": "Binary Data"
+        },
+        "url": {
+          "displayName": "URL"
+        },
+        "none": {
+          "displayName": "Không (video im lặng)"
+        }
+      }
+    },
+    "audioBinaryProperty": {
+      "displayName": "Thuộc tính binary âm thanh",
+      "description": "Thuộc tính binary đầu vào chứa file âm thanh.",
+      "placeholder": "data"
+    },
+    "audioUrl": {
+      "displayName": "URL âm thanh",
+      "description": "URL của file âm thanh (MP3, WAV, AAC, OGG hoặc M4A).",
+      "placeholder": "https://example.com/audio.mp3"
+    },
+    "outputFormat": {
+      "displayName": "Định dạng đầu ra",
+      "description": "Container và codec video đầu ra.",
+      "options": {
+        "mp4-h264": {
+          "displayName": "MP4 (H.264)"
+        },
+        "mp4-h265": {
+          "displayName": "MP4 (H.265)"
+        },
+        "webm": {
+          "displayName": "WebM"
+        }
+      }
+    },
+    "resolution": {
+      "displayName": "Độ phân giải",
+      "description": "Độ phân giải đầu ra theo cấu hình hoặc kích thước tuỳ chỉnh.",
+      "options": {
+        "480p": {
+          "displayName": "480p"
+        },
+        "720p": {
+          "displayName": "720p"
+        },
+        "1080p": {
+          "displayName": "1080p"
+        },
+        "vertical-9-16": {
+          "displayName": "Dọc 9:16"
+        },
+        "square-1-1": {
+          "displayName": "Vuông 1:1"
+        },
+        "custom": {
+          "displayName": "Tuỳ chỉnh"
+        }
+      }
+    },
+    "customWidth": {
+      "displayName": "Chiều rộng tuỳ chỉnh",
+      "description": "Chiều rộng đầu ra bằng pixel khi Độ phân giải là Tuỳ chỉnh.",
+      "placeholder": "1920"
+    },
+    "customHeight": {
+      "displayName": "Chiều cao tuỳ chỉnh",
+      "description": "Chiều cao đầu ra bằng pixel khi Độ phân giải là Tuỳ chỉnh.",
+      "placeholder": "1080"
+    },
+    "quality": {
+      "displayName": "Chất lượng",
+      "description": "Chất lượng mã hóa; cao hơn tạo file lớn và chậm hơn.",
+      "options": {
+        "low": {
+          "displayName": "Thấp"
+        },
+        "medium": {
+          "displayName": "Trung bình"
+        },
+        "high": {
+          "displayName": "Cao"
+        },
+        "ultra": {
+          "displayName": "Siêu cao"
+        }
+      }
+    },
+    "fps": {
+      "displayName": "FPS",
+      "description": "Số khung hình mỗi giây của video đầu ra (1-120).",
+      "placeholder": "30"
+    },
+    "durationMode": {
+      "displayName": "Chế độ thời lượng",
+      "description": "Cách tính tổng thời lượng slideshow.",
+      "options": {
+        "match-audio": {
+          "displayName": "Khớp độ dài âm thanh"
+        },
+        "per-image-total": {
+          "displayName": "Tổng thời lượng ảnh"
+        },
+        "custom": {
+          "displayName": "Tuỳ chỉnh"
+        }
+      }
+    },
+    "customDuration": {
+      "displayName": "Thời lượng tuỳ chỉnh (giây)",
+      "description": "Tổng thời lượng video bằng giây khi Chế độ thời lượng là Tuỳ chỉnh.",
+      "placeholder": "10"
+    },
+    "defaultImageDuration": {
+      "displayName": "Thời lượng mặc định mỗi ảnh (giây)",
+      "description": "Số giây mỗi ảnh được hiển thị mặc định.",
+      "placeholder": "3"
+    },
+    "defaultTransition": {
+      "displayName": "Chuyển cảnh mặc định",
+      "description": "Hiệu ứng chuyển cảnh giữa các ảnh.",
+      "options": {
+        "none": {
+          "displayName": "Không"
+        },
+        "fade": {
+          "displayName": "Fade"
+        },
+        "slide-left": {
+          "displayName": "Trái"
+        },
+        "slide-right": {
+          "displayName": "Phải"
+        },
+        "slide-up": {
+          "displayName": "Lên"
+        },
+        "slide-down": {
+          "displayName": "Xuống"
+        },
+        "dissolve": {
+          "displayName": "Dissolve"
+        },
+        "zoom-in": {
+          "displayName": "Zoom in"
+        },
+        "zoom-out": {
+          "displayName": "Zoom out"
+        },
+        "wipe-left": {
+          "displayName": "Wipe trái"
+        },
+        "wipe-right": {
+          "displayName": "Wipe phải"
+        },
+        "wipe-up": {
+          "displayName": "Wipe lên"
+        },
+        "wipe-down": {
+          "displayName": "Wipe xuống"
+        },
+        "rotate-clockwise": {
+          "displayName": "Xoay theo chiều kim đồng hồ"
+        },
+        "rotate-counterclockwise": {
+          "displayName": "Xoay ngược chiều kim đồng hồ"
+        }
+      }
+    },
+    "transitionDuration": {
+      "displayName": "Thời lượng chuyển cảnh (giây)",
+      "description": "Thời lượng mỗi chuyển cảnh bằng giây.",
+      "placeholder": "0.5"
+    },
+    "kenBurnsEnabled": {
+      "displayName": "Bật Ken Burns",
+      "description": "Thêm động cách pan hoặc zoom chậm cho từng ảnh."
+    },
+    "kenBurnsZoom": {
+      "displayName": "Zoom Ken Burns",
+      "description": "Hệ số zoom tối đa cho Ken Burns (1.0-3.0).",
+      "placeholder": "1.2"
+    },
+    "kenBurnsDirection": {
+      "displayName": "Hướng Ken Burns",
+      "description": "Hướng chuyển động của hiệu ứng Ken Burns.",
+      "options": {
+        "zoom-in": {
+          "displayName": "Zoom in"
+        },
+        "zoom-out": {
+          "displayName": "Zoom out"
+        },
+        "pan-left": {
+          "displayName": "Pan trái"
+        },
+        "pan-right": {
+          "displayName": "Pan phải"
+        },
+        "pan-up": {
+          "displayName": "Pan lên"
+        },
+        "pan-down": {
+          "displayName": "Pan xuống"
+        }
+      }
+    },
+    "watermarkEnabled": {
+      "displayName": "Bật watermark",
+      "description": "Thêm logo hoặc hình watermark vào video đầu ra."
+    },
+    "watermarkSource": {
+      "displayName": "Nguồn watermark",
+      "description": "Chọn watermark dưới dạng binary data hoặc URL.",
+      "options": {
+        "binaryData": {
+          "displayName": "Binary Data"
+        },
+        "url": {
+          "displayName": "URL"
+        }
+      }
+    },
+    "watermarkBinaryProperty": {
+      "displayName": "Thuộc tính binary watermark",
+      "description": "Thuộc tính binary đầu vào chứa ảnh watermark.",
+      "placeholder": "data"
+    },
+    "watermarkUrl": {
+      "displayName": "URL watermark",
+      "description": "URL của ảnh watermark.",
+      "placeholder": "https://example.com/logo.png"
+    },
+    "watermarkPosition": {
+      "displayName": "Vị trí watermark",
+      "description": "Vị trí đặt watermark trên video.",
+      "options": {
+        "top-left": {
+          "displayName": "Trên trái"
+        },
+        "top-center": {
+          "displayName": "Trên giữa"
+        },
+        "top-right": {
+          "displayName": "Trên phải"
+        },
+        "center-left": {
+          "displayName": "Giữa trái"
+        },
+        "center": {
+          "displayName": "Giữa"
+        },
+        "center-right": {
+          "displayName": "Giữa phải"
+        },
+        "bottom-left": {
+          "displayName": "Dưới trái"
+        },
+        "bottom-center": {
+          "displayName": "Dưới giữa"
+        },
+        "bottom-right": {
+          "displayName": "Dưới phải"
+        }
+      }
+    },
+    "watermarkOpacity": {
+      "displayName": "Độ mờ watermark",
+      "description": "Độ mờ watermark từ 0.1 đến 1.0.",
+      "placeholder": "0.8"
+    },
+    "watermarkScale": {
+      "displayName": "Scale watermark (%)",
+      "description": "Độ rộng watermark tính bằng % chiều rộng đầu ra.",
+      "placeholder": "20"
+    },
+    "watermarkMargin": {
+      "displayName": "Lề watermark",
+      "description": "Lề tính bằng pixel từ mũi tên được chọn.",
+      "placeholder": "10"
+    },
+    "textOverlayEnabled": {
+      "displayName": "Bật overlay chữ",
+      "description": "Vẽ chữ lên video."
+    },
+    "textContent": {
+      "displayName": "Nội dung chữ",
+      "description": "Chữ được vẽ khi chưa dùng Text Per Image.",
+      "placeholder": "Nội dung chữ của bạn"
+    },
+    "textPerImage": {
+      "displayName": "Chữ theo từng ảnh",
+      "description": "Tùy chọn mảng JSON chứa chữ cho từng ảnh, ví dụ [{\"index\":0,\"text\":\"Hello\"}]."
+    },
+    "fontName": {
+      "displayName": "Tên font",
+      "description": "Gia đình font dùng cho overlay chữ.",
+      "placeholder": "Arial"
+    },
+    "fontSize": {
+      "displayName": "Cỡ chữ",
+      "description": "Cỡ chữ bằng pixel (8-200).",
+      "placeholder": "48"
+    },
+    "fontColor": {
+      "displayName": "Màu chữ",
+      "description": "Màu của chữ."
+    },
+    "fontPath": {
+      "displayName": "Đường dẫn font",
+      "description": "Tùy chọn đường dẫn đến file font tuỳ chỉnh."
+    },
+    "textPosition": {
+      "displayName": "Vị trí chữ",
+      "description": "Vị trí đặt chữ trên video.",
+      "options": {
+        "top-left": {
+          "displayName": "Trên trái"
+        },
+        "top-center": {
+          "displayName": "Trên giữa"
+        },
+        "top-right": {
+          "displayName": "Trên phải"
+        },
+        "center-left": {
+          "displayName": "Giữa trái"
+        },
+        "center": {
+          "displayName": "Giữa"
+        },
+        "center-right": {
+          "displayName": "Giữa phải"
+        },
+        "bottom-left": {
+          "displayName": "Dưới trái"
+        },
+        "bottom-center": {
+          "displayName": "Dưới giữa"
+        },
+        "bottom-right": {
+          "displayName": "Dưới phải"
+        },
+        "custom": {
+          "displayName": "Tuỳ chỉnh"
+        }
+      }
+    },
+    "textX": {
+      "displayName": "Text X",
+      "description": "Vị trí ngang tuỳ chỉnh bằng pixel khi Vị trí chữ là Custom."
+    },
+    "textY": {
+      "displayName": "Text Y",
+      "description": "Vị trí dọc tuỳ chỉnh bằng pixel khi Vị trí chữ là Custom."
+    },
+    "textAnimation": {
+      "displayName": "Hiệu ứng chữ",
+      "description": "Hiệu ứng áp cho overlay chữ.",
+      "options": {
+        "none": {
+          "displayName": "Không"
+        },
+        "fade-in": {
+          "displayName": "Fade in"
+        },
+        "fade-out": {
+          "displayName": "Fade out"
+        },
+        "slide-in": {
+          "displayName": "Slide in"
+        },
+        "typewriter": {
+          "displayName": "Typewriter"
+        }
+      }
+    },
+    "animationDuration": {
+      "displayName": "Thời lượng hiệu ứng (giây)",
+      "description": "Thời lượng hiệu ứng chữ bằng giây."
+    },
+    "retryCount": {
+      "displayName": "Số lần thử lại",
+      "description": "Số lần thử lại khi FFmpeg lỗi (0-10)."
+    },
+    "retryDelay": {
+      "displayName": "Đelay thử lại (ms)",
+      "description": "Đelay giữa các lần thử lại bằng miligiây."
+    },
+    "logLevel": {
+      "displayName": "Mức log",
+      "description": "Lượng log của FFmpeg và node.",
+      "options": {
+        "none": {
+          "displayName": "Không"
+        },
+        "basic": {
+          "displayName": "Cơ bản"
+        },
+        "detailed": {
+          "displayName": "Chi tiết"
+        }
+      }
+    },
+    "cleanupTempFiles": {
+      "displayName": "Dọn file tạm",
+      "description": "Xóa file và thư mục tạm sau khi xử lý."
+    }
+  }
+}

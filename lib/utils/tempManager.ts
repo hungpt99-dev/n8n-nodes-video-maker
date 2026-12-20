@@ -28,12 +28,12 @@ class TempManager {
   createTempDir(prefix?: string): TempDir {
     const tmpDir = process.env.TMPDIR || '/tmp';
     const tempPath = fs.mkdtempSync(`${tmpDir}/${prefix || 'vm_'}`);
-    
+
     const tempDir: TempDir = {
       path: tempPath,
       removeCallback: () => {
         this.cleanupDir(tempPath);
-        this.tempDirs = this.tempDirs.filter(d => d.path !== tempPath);
+        this.tempDirs = this.tempDirs.filter((d) => d.path !== tempPath);
       },
     };
 
@@ -55,8 +55,9 @@ class TempManager {
             fs.unlinkSync(tempPath);
           }
         } catch {
+          // Best-effort cleanup.
         }
-        this.tempFiles = this.tempFiles.filter(f => f.path !== tempPath);
+        this.tempFiles = this.tempFiles.filter((f) => f.path !== tempPath);
       },
     };
 
@@ -74,11 +75,17 @@ class TempManager {
         if (entry.isDirectory()) {
           this.cleanupDir(fullPath);
         } else {
-          try { fs.unlinkSync(fullPath); } catch {}
+          try {
+            fs.unlinkSync(fullPath);
+          } catch {
+            // Best-effort cleanup.
+          }
         }
       }
       fs.rmdirSync(dirPath);
-    } catch {}
+    } catch {
+      // Best-effort cleanup.
+    }
   }
 
   cleanup(files: string[]): void {
@@ -87,7 +94,9 @@ class TempManager {
         if (fs.existsSync(file)) {
           fs.unlinkSync(file);
         }
-      } catch {}
+      } catch {
+        // Best-effort cleanup.
+      }
     }
   }
 
@@ -98,8 +107,12 @@ class TempManager {
 
   getFileExtension(mimeType?: string): string {
     const mimeToExt: Record<string, string> = {
-      'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp',
-      'audio/mpeg': 'mp3', 'audio/mp3': 'mp3', 'audio/wav': 'wav',
+      'image/jpeg': 'jpg',
+      'image/png': 'png',
+      'image/webp': 'webp',
+      'audio/mpeg': 'mp3',
+      'audio/mp3': 'mp3',
+      'audio/wav': 'wav',
     };
     return mimeType ? mimeToExt[mimeType] || 'tmp' : 'tmp';
   }

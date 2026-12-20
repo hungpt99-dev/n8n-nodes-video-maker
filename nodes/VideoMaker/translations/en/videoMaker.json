@@ -1,0 +1,442 @@
+{
+  "header": {
+    "displayName": "Video Maker",
+    "description": "Create video slideshows from images and audio using FFmpeg"
+  },
+  "nodeView": {
+    "imagesSource": {
+      "displayName": "Images Source",
+      "description": "Choose whether images are supplied as binary data or as URLs.",
+      "options": {
+        "binaryData": {
+          "displayName": "Binary Data"
+        },
+        "urls": {
+          "displayName": "URLs"
+        }
+      }
+    },
+    "imagesBinaryProperty": {
+      "displayName": "Binary Property",
+      "description": "Input binary property that contains the image.",
+      "placeholder": "data"
+    },
+    "imageUrls": {
+      "displayName": "Image URLs",
+      "description": "One image URL per line, or a JSON array of URLs.",
+      "placeholder": "https://example.com/image-1.jpg\nhttps://example.com/image-2.jpg"
+    },
+    "audioSource": {
+      "displayName": "Audio Source",
+      "description": "Choose whether audio is supplied as binary data, a URL, or omitted for a silent video.",
+      "options": {
+        "binaryData": {
+          "displayName": "Binary Data"
+        },
+        "url": {
+          "displayName": "URL"
+        },
+        "none": {
+          "displayName": "None (silent video)"
+        }
+      }
+    },
+    "audioBinaryProperty": {
+      "displayName": "Audio Binary Property",
+      "description": "Input binary property that contains the audio file.",
+      "placeholder": "data"
+    },
+    "audioUrl": {
+      "displayName": "Audio URL",
+      "description": "URL of an audio file (MP3, WAV, AAC, OGG, or M4A).",
+      "placeholder": "https://example.com/audio.mp3"
+    },
+    "outputFormat": {
+      "displayName": "Output Format",
+      "description": "Video container and codec to produce.",
+      "options": {
+        "mp4-h264": {
+          "displayName": "MP4 (H.264)"
+        },
+        "mp4-h265": {
+          "displayName": "MP4 (H.265)"
+        },
+        "webm": {
+          "displayName": "WebM"
+        }
+      }
+    },
+    "resolution": {
+      "displayName": "Resolution",
+      "description": "Preset output resolution, or a custom width and height.",
+      "options": {
+        "480p": {
+          "displayName": "480p"
+        },
+        "720p": {
+          "displayName": "720p"
+        },
+        "1080p": {
+          "displayName": "1080p"
+        },
+        "vertical-9-16": {
+          "displayName": "Vertical 9:16"
+        },
+        "square-1-1": {
+          "displayName": "Square 1:1"
+        },
+        "custom": {
+          "displayName": "Custom"
+        }
+      }
+    },
+    "customWidth": {
+      "displayName": "Custom Width",
+      "description": "Output width in pixels when Resolution is Custom.",
+      "placeholder": "1920"
+    },
+    "customHeight": {
+      "displayName": "Custom Height",
+      "description": "Output height in pixels when Resolution is Custom.",
+      "placeholder": "1080"
+    },
+    "quality": {
+      "displayName": "Quality",
+      "description": "Encoding quality. Higher quality produces larger files and slower renders.",
+      "options": {
+        "low": {
+          "displayName": "Low"
+        },
+        "medium": {
+          "displayName": "Medium"
+        },
+        "high": {
+          "displayName": "High"
+        },
+        "ultra": {
+          "displayName": "Ultra"
+        }
+      }
+    },
+    "fps": {
+      "displayName": "FPS",
+      "description": "Frames per second for the output video (1-120).",
+      "placeholder": "30"
+    },
+    "durationMode": {
+      "displayName": "Duration Mode",
+      "description": "How the total slideshow duration is calculated.",
+      "options": {
+        "match-audio": {
+          "displayName": "Match Audio Length"
+        },
+        "per-image-total": {
+          "displayName": "Sum of Images"
+        },
+        "custom": {
+          "displayName": "Custom"
+        }
+      }
+    },
+    "customDuration": {
+      "displayName": "Custom Duration (s)",
+      "description": "Total video duration in seconds when Duration Mode is Custom.",
+      "placeholder": "10"
+    },
+    "defaultImageDuration": {
+      "displayName": "Default Image Duration (s)",
+      "description": "Seconds each image is shown by default.",
+      "placeholder": "3"
+    },
+    "defaultTransition": {
+      "displayName": "Default Transition",
+      "description": "Transition used between images.",
+      "options": {
+        "none": {
+          "displayName": "None"
+        },
+        "fade": {
+          "displayName": "Fade"
+        },
+        "slide-left": {
+          "displayName": "Slide Left"
+        },
+        "slide-right": {
+          "displayName": "Slide Right"
+        },
+        "slide-up": {
+          "displayName": "Slide Up"
+        },
+        "slide-down": {
+          "displayName": "Slide Down"
+        },
+        "dissolve": {
+          "displayName": "Dissolve"
+        },
+        "zoom-in": {
+          "displayName": "Zoom In"
+        },
+        "zoom-out": {
+          "displayName": "Zoom Out"
+        },
+        "wipe-left": {
+          "displayName": "Wipe Left"
+        },
+        "wipe-right": {
+          "displayName": "Wipe Right"
+        },
+        "wipe-up": {
+          "displayName": "Wipe Up"
+        },
+        "wipe-down": {
+          "displayName": "Wipe Down"
+        },
+        "rotate-clockwise": {
+          "displayName": "Rotate Clockwise"
+        },
+        "rotate-counterclockwise": {
+          "displayName": "Rotate Counterclockwise"
+        }
+      }
+    },
+    "transitionDuration": {
+      "displayName": "Transition Duration (s)",
+      "description": "Duration of each transition in seconds.",
+      "placeholder": "0.5"
+    },
+    "kenBurnsEnabled": {
+      "displayName": "Enable Ken Burns",
+      "description": "Add a slow pan or zoom to each image."
+    },
+    "kenBurnsZoom": {
+      "displayName": "Ken Burns Zoom",
+      "description": "Maximum zoom factor for Ken Burns (1.0-3.0).",
+      "placeholder": "1.2"
+    },
+    "kenBurnsDirection": {
+      "displayName": "Ken Burns Direction",
+      "description": "Motion direction used by Ken Burns.",
+      "options": {
+        "zoom-in": {
+          "displayName": "Zoom In"
+        },
+        "zoom-out": {
+          "displayName": "Zoom Out"
+        },
+        "pan-left": {
+          "displayName": "Pan Left"
+        },
+        "pan-right": {
+          "displayName": "Pan Right"
+        },
+        "pan-up": {
+          "displayName": "Pan Up"
+        },
+        "pan-down": {
+          "displayName": "Pan Down"
+        }
+      }
+    },
+    "watermarkEnabled": {
+      "displayName": "Enable Watermark",
+      "description": "Add a logo or image watermark to the output."
+    },
+    "watermarkSource": {
+      "displayName": "Watermark Source",
+      "description": "Choose whether the watermark is binary data or a URL.",
+      "options": {
+        "binaryData": {
+          "displayName": "Binary Data"
+        },
+        "url": {
+          "displayName": "URL"
+        }
+      }
+    },
+    "watermarkBinaryProperty": {
+      "displayName": "Watermark Binary Property",
+      "description": "Input binary property that contains the watermark image.",
+      "placeholder": "data"
+    },
+    "watermarkUrl": {
+      "displayName": "Watermark URL",
+      "description": "URL of the watermark image.",
+      "placeholder": "https://example.com/logo.png"
+    },
+    "watermarkPosition": {
+      "displayName": "Watermark Position",
+      "description": "Placement of the watermark on the video.",
+      "options": {
+        "top-left": {
+          "displayName": "Top Left"
+        },
+        "top-center": {
+          "displayName": "Top Center"
+        },
+        "top-right": {
+          "displayName": "Top Right"
+        },
+        "center-left": {
+          "displayName": "Center Left"
+        },
+        "center": {
+          "displayName": "Center"
+        },
+        "center-right": {
+          "displayName": "Center Right"
+        },
+        "bottom-left": {
+          "displayName": "Bottom Left"
+        },
+        "bottom-center": {
+          "displayName": "Bottom Center"
+        },
+        "bottom-right": {
+          "displayName": "Bottom Right"
+        }
+      }
+    },
+    "watermarkOpacity": {
+      "displayName": "Watermark Opacity",
+      "description": "Watermark opacity from 0.1 to 1.0.",
+      "placeholder": "0.8"
+    },
+    "watermarkScale": {
+      "displayName": "Watermark Scale (%)",
+      "description": "Watermark width as a percentage of the output width.",
+      "placeholder": "20"
+    },
+    "watermarkMargin": {
+      "displayName": "Watermark Margin",
+      "description": "Margin in pixels from the selected edge.",
+      "placeholder": "10"
+    },
+    "textOverlayEnabled": {
+      "displayName": "Enable Text Overlay",
+      "description": "Draw text over the video."
+    },
+    "textContent": {
+      "displayName": "Text Content",
+      "description": "Text to draw when Text Per Image is empty.",
+      "placeholder": "Your text here"
+    },
+    "textPerImage": {
+      "displayName": "Text Per Image",
+      "description": "Optional JSON array of per-image texts, e.g. [{\"index\":0,\"text\":\"Hello\"}]."
+    },
+    "fontName": {
+      "displayName": "Font Name",
+      "description": "Font family used for the text overlay.",
+      "placeholder": "Arial"
+    },
+    "fontSize": {
+      "displayName": "Font Size",
+      "description": "Font size in pixels (8-200).",
+      "placeholder": "48"
+    },
+    "fontColor": {
+      "displayName": "Font Color",
+      "description": "Text color."
+    },
+    "fontPath": {
+      "displayName": "Font Path",
+      "description": "Optional path to a custom font file."
+    },
+    "textPosition": {
+      "displayName": "Text Position",
+      "description": "Placement of the text on the video.",
+      "options": {
+        "top-left": {
+          "displayName": "Top Left"
+        },
+        "top-center": {
+          "displayName": "Top Center"
+        },
+        "top-right": {
+          "displayName": "Top Right"
+        },
+        "center-left": {
+          "displayName": "Center Left"
+        },
+        "center": {
+          "displayName": "Center"
+        },
+        "center-right": {
+          "displayName": "Center Right"
+        },
+        "bottom-left": {
+          "displayName": "Bottom Left"
+        },
+        "bottom-center": {
+          "displayName": "Bottom Center"
+        },
+        "bottom-right": {
+          "displayName": "Bottom Right"
+        },
+        "custom": {
+          "displayName": "Custom"
+        }
+      }
+    },
+    "textX": {
+      "displayName": "Text X",
+      "description": "Custom horizontal position in pixels when Text Position is Custom."
+    },
+    "textY": {
+      "displayName": "Text Y",
+      "description": "Custom vertical position in pixels when Text Position is Custom."
+    },
+    "textAnimation": {
+      "displayName": "Text Animation",
+      "description": "Animation applied to the text overlay.",
+      "options": {
+        "none": {
+          "displayName": "None"
+        },
+        "fade-in": {
+          "displayName": "Fade In"
+        },
+        "fade-out": {
+          "displayName": "Fade Out"
+        },
+        "slide-in": {
+          "displayName": "Slide In"
+        },
+        "typewriter": {
+          "displayName": "Typewriter"
+        }
+      }
+    },
+    "animationDuration": {
+      "displayName": "Animation Duration (s)",
+      "description": "Duration of the text animation in seconds."
+    },
+    "retryCount": {
+      "displayName": "Retry Count",
+      "description": "Number of retry attempts when FFmpeg fails (0-10)."
+    },
+    "retryDelay": {
+      "displayName": "Retry Delay (ms)",
+      "description": "Delay between retry attempts in milliseconds."
+    },
+    "logLevel": {
+      "displayName": "Log Level",
+      "description": "Amount of FFmpeg and node logging.",
+      "options": {
+        "none": {
+          "displayName": "None"
+        },
+        "basic": {
+          "displayName": "Basic"
+        },
+        "detailed": {
+          "displayName": "Detailed"
+        }
+      }
+    },
+    "cleanupTempFiles": {
+      "displayName": "Cleanup Temp Files",
+      "description": "Remove temporary files and folders after processing."
+    }
+  }
+}

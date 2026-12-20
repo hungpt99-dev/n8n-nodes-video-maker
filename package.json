@@ -14,24 +14,27 @@
     "audio"
   ],
   "license": "MIT",
-  "homepage": "https://github.com/clackken-vni/n8n-nodes-video-maker",
+  "homepage": "https://github.com/hungpt99-dev/n8n-nodes-video-maker",
   "author": {
     "name": "Hung Dang",
     "email": "clackken.vni@gmail.com"
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/clackken-vni/n8n-nodes-video-maker.git"
+    "url": "https://github.com/hungpt99-dev/n8n-nodes-video-maker.git"
   },
   "bugs": {
-    "url": "https://github.com/clackken-vni/n8n-nodes-video-maker/issues"
+    "url": "https://github.com/hungpt99-dev/n8n-nodes-video-maker/issues"
   },
   "engines": {
     "node": ">=18.0.0"
   },
   "main": "index.js",
   "files": [
-    "dist"
+    "dist",
+    "locales",
+    "workflows",
+    "nodes/**/translations"
   ],
   "scripts": {
     "build": "tsc && gulp",
@@ -56,6 +59,10 @@
     "@types/node": "^20.0.0",
     "@types/tmp": "^0.2.0",
     "@types/jest": "^29.0.0",
+    "@typescript-eslint/eslint-plugin": "^6.0.0",
+    "@typescript-eslint/parser": "^6.0.0",
+    "eslint-config-prettier": "^9.0.0",
+    "eslint-plugin-prettier": "^5.0.0",
     "typescript": "^5.0.0",
     "eslint": "^8.0.0",
     "prettier": "^3.0.0",

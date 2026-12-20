@@ -10,7 +10,7 @@
   "resources": {
     "primaryDocumentation": [
       {
-        "url": "https://github.com/yourusername/n8n-nodes-video-maker/blob/main/README.md"
+        "url": "https://github.com/hungpt99-dev/n8n-nodes-video-maker/blob/main/README.md"
       }
     ],
     "credentialDocumentation": [],
@@ -30,8 +30,8 @@
   ],
   "contributors": [
     {
-      "name": "Your Name",
-      "email": "your.email@example.com"
+      "name": "Hung Dang",
+      "email": "clackken.vni@gmail.com"
     }
   ]
 }

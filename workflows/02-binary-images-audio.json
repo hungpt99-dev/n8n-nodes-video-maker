@@ -1,0 +1,117 @@
+{
+  "name": "Video Maker - Binary Images and Audio",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "manual-trigger",
+      "name": "Manual Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [0, 0]
+    },
+    {
+      "parameters": {
+        "imagesSource": "binary",
+        "imagesBinaryProperty": "data",
+        "imageUrls": "",
+        "audioSource": "binary",
+        "audioBinaryProperty": "data",
+        "audioUrl": "",
+        "outputFormat": "mp4-h265",
+        "resolution": "vertical-9-16",
+        "customWidth": 1080,
+        "customHeight": 1920,
+        "quality": "ultra",
+        "fps": 30,
+        "durationMode": "per-image-total",
+        "customDuration": 15,
+        "defaultImageDuration": 4,
+        "defaultTransition": "slide-left",
+        "transitionDuration": 0.5,
+        "kenBurnsEnabled": true,
+        "kenBurnsZoom": 1.3,
+        "kenBurnsDirection": "zoom-in",
+        "watermarkEnabled": true,
+        "watermarkSource": "url",
+        "watermarkBinaryProperty": "data",
+        "watermarkUrl": "https://example.com/logo.png",
+        "watermarkPosition": "bottom-right",
+        "watermarkOpacity": 0.8,
+        "watermarkScale": 18,
+        "watermarkMargin": 12,
+        "textOverlayEnabled": true,
+        "textContent": "Your text here",
+        "textPerImage": "",
+        "fontName": "Arial",
+        "fontSize": 64,
+        "fontColor": "#FFFFFF",
+        "fontPath": "",
+        "textPosition": "bottom-center",
+        "textX": 0,
+        "textY": 0,
+        "textAnimation": "fade-in",
+        "animationDuration": 0.8,
+        "retryCount": 1,
+        "retryDelay": 2000,
+        "logLevel": "detailed",
+        "cleanupTempFiles": true
+      },
+      "id": "video-maker",
+      "name": "Video Maker",
+      "type": "n8n-nodes-video-maker",
+      "typeVersion": 1,
+      "position": [240, 0]
+    },
+    {
+      "parameters": {
+        "operation": "writeBinaryFile",
+        "dataPropertyName": "data",
+        "fileName": "binary-slideshow.mp4",
+        "options": {}
+      },
+      "id": "write-file",
+      "name": "Write Binary File",
+      "type": "n8n-nodes-base.writeBinaryFile",
+      "typeVersion": 1,
+      "position": [480, 0]
+    }
+  ],
+  "connections": {
+    "Manual Trigger": {
+      "main": [
+        [
+          {
+            "node": "Video Maker",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Video Maker": {
+      "main": [
+        [
+          {
+            "node": "Write Binary File",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "all",
+    "saveDataErrorExecution": "all",
+    "timezone": "Asia/Ho_Chi_Minh"
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": true
+  },
+  "tags": [],
+  "active": false,
+  "versionId": "binary-images-audio",
+  "id": "binary-images-audio"
+}

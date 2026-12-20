@@ -45,12 +45,14 @@ export class ProgressReporter {
     const elapsed = this.formatTime((Date.now() - this.startTime) / 1000);
     const eta = this.calculateETA(progress.percent);
 
-    return `Progress: ${progress.percent.toFixed(1)}% | ` +
+    return (
+      `Progress: ${progress.percent.toFixed(1)}% | ` +
       `Time: ${progress.currentTime} | ` +
       `FPS: ${progress.fps.toFixed(0)} | ` +
       `Speed: ${progress.speed} | ` +
       `Elapsed: ${elapsed} | ` +
-      `ETA: ${eta}`;
+      `ETA: ${eta}`
+    );
   }
 
   private formatDetailedProgress(progress: FFmpegProgress): string {
@@ -140,10 +142,12 @@ export class ProgressReporter {
   private calculateAverageSpeed(): string {
     if (this.progressHistory.length < 2) return 'N/A';
 
-    const totalProgress = this.progressHistory[this.progressHistory.length - 1].percent -
+    const totalProgress =
+      this.progressHistory[this.progressHistory.length - 1].percent -
       this.progressHistory[0].percent;
-    const totalTime = (this.progressHistory[this.progressHistory.length - 1].time -
-      this.progressHistory[0].time) / 1000;
+    const totalTime =
+      (this.progressHistory[this.progressHistory.length - 1].time - this.progressHistory[0].time) /
+      1000;
 
     if (totalProgress <= 0 || totalTime <= 0) return 'N/A';
 

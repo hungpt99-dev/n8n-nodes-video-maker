@@ -3,6 +3,7 @@ import { platform, arch } from 'os';
 import * as path from 'path';
 import * as fs from 'fs';
 import ffmpegStatic from 'ffmpeg-static';
+import { t } from '../i18n';
 
 export interface FFmpegInstallation {
   path: string;
@@ -49,12 +50,12 @@ class FFmpegInstaller {
 
       return {
         success: false,
-        error: 'FFmpeg not found. Please install FFmpeg or it will be auto-installed from ffmpeg-static.',
+        error: t('videoMaker.errors.ffmpegMissing'),
       };
     } catch (error) {
       return {
         success: false,
-        error: error instanceof Error ? error.message : 'Unknown error checking FFmpeg',
+        error: t('videoMaker.errors.ffmpegUnknownError'),
       };
     }
   }
@@ -118,7 +119,7 @@ class FFmpegInstaller {
         default:
           return {
             success: false,
-            error: `Unsupported operating system: ${os}`,
+            error: t('videoMaker.errors.ffmpegUnsupportedOs'),
           };
       }
 
@@ -127,7 +128,7 @@ class FFmpegInstaller {
     } catch (error) {
       return {
         success: false,
-        error: error instanceof Error ? error.message : 'Installation failed',
+        error: t('videoMaker.errors.ffmpegInstallFailed'),
       };
     }
   }
@@ -137,13 +138,13 @@ class FFmpegInstaller {
       try {
         exec('which brew', (error) => {
           if (error) {
-            reject(new Error('Homebrew not found. Please install Homebrew first: https://brew.sh'));
+            reject(new Error(t('videoMaker.errors.ffmpegHomebrewRequired')));
             return;
           }
 
           exec('brew install ffmpeg', (installError, stdout, stderr) => {
             if (installError) {
-              reject(new Error(`Failed to install FFmpeg: ${stderr}`));
+              reject(new Error(t('videoMaker.errors.ffmpegInstallMacFailed')));
               return;
             }
             resolve();
@@ -164,7 +165,7 @@ class FFmpegInstaller {
         if (error) {
           exec(yumCommand, (yumError, yumStdout, yumStderr) => {
             if (yumError) {
-              reject(new Error(`Failed to install FFmpeg. Tried apt and yum.\napt error: ${stderr}\nyum error: ${yumStderr}`));
+              reject(new Error(t('videoMaker.errors.ffmpegInstallLinuxFailed')));
               return;
             }
             resolve();
@@ -182,13 +183,13 @@ class FFmpegInstaller {
         if (chocoError) {
           exec('where winget', (wingetError) => {
             if (wingetError) {
-              reject(new Error('Package manager not found. Please install Chocolatey or Winget first.'));
+              reject(new Error(t('videoMaker.errors.ffmpegPackageManagerRequired')));
               return;
             }
 
             exec('winget install FFmpeg', (installError, stdout, stderr) => {
               if (installError) {
-                reject(new Error(`Failed to install FFmpeg via Winget: ${stderr}`));
+                reject(new Error(t('videoMaker.errors.ffmpegInstallWingetFailed')));
                 return;
               }
               resolve();
@@ -199,7 +200,7 @@ class FFmpegInstaller {
 
         exec('choco install ffmpeg -y', (installError, stdout, stderr) => {
           if (installError) {
-            reject(new Error(`Failed to install FFmpeg via Chocolatey: ${stderr}`));
+            reject(new Error(t('videoMaker.errors.ffmpegInstallChocolateyFailed')));
             return;
           }
           resolve();

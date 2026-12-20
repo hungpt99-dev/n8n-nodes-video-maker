@@ -21,12 +21,32 @@ function copyPackage() {
   return gulp.src(['package.json', 'README.md', 'LICENSE', 'index.js']).pipe(gulp.dest(distPath));
 }
 
+function copyLocaleFiles() {
+  return gulp.src('locales/**/*').pipe(gulp.dest(distPath + '/locales'));
+}
+
+function copyTranslationFiles() {
+  return gulp.src('nodes/**/translations/**/*').pipe(gulp.dest(distPath + '/nodes'));
+}
+
+function copyWorkflowTemplates() {
+  return gulp.src('workflows/**/*').pipe(gulp.dest(distPath + '/workflows'));
+}
+
+function copyLocales() {
+  // Ship locale JSON, n8n translation files, and workflow templates in the right places.
+  return gulp.parallel(copyLocaleFiles, copyTranslationFiles, copyWorkflowTemplates);
+}
+
 function createZip() {
   return gulp.src(distPath + '/**/*').pipe(zip('n8n-nodes-video-maker.zip')).pipe(gulp.dest(__dirname));
 }
 
 const build = gulp.series(
   gulp.parallel(copyNodes, copyIcons, copyPackage),
+  copyLocaleFiles,
+  copyTranslationFiles,
+  copyWorkflowTemplates,
   createZip
 );
 

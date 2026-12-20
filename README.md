@@ -17,6 +17,29 @@ An n8n community node for creating video slideshows from images and audio using 
 - Custom resolution support
 - Automatic FFmpeg installation
 - Progress reporting during video creation
+- Full i18n with English and Vietnamese locale files
+
+## i18n and localization
+
+User-facing text is externalized. The canonical flat locale files are:
+
+- `locales/en.json` — English (default)
+- `locales/vi.json` — Vietnamese
+
+Node metadata uses dot-notation keys from those files, for example `videoMaker.displayName` and `videoMaker.parameters.imagesSource.options.urls`. The compiled n8n translation files live in `nodes/VideoMaker/translations/{en,vi}/videoMaker.json` using n8n's node translation schema (`header` + `nodeView`).
+
+Set the n8n default locale to `vi` (for example `N8N_DEFAULT_LOCALE=vi`) to use Vietnamese. Unknown keys fall back to English; the TypeScript helper in `lib/i18n.ts` also supports interpolation (`{message}`, `{url}`, etc.) and locale prefixes such as `vi-VN`.
+
+## Workflow templates
+
+Importable n8n workflow templates are in `workflows/`:
+
+- `01-basic-url-slideshow.json` — URL images + URL audio, 1080p, fade transitions
+- `02-binary-images-audio.json` — binary images/audio, vertical 9:16, H.265
+- `03-ken-burns-watermark.json` — Ken Burns, dissolve, watermark, per-image text
+- `04-social-reel-9x16.json` — 9:16 social reel with typewriter text
+
+Import a template from the n8n workflow canvas (`Import from File`), update the example image/audio/logo URLs, and run it. The templates use the same parameter names as the node.
 
 ## Installation
 
@@ -30,7 +53,7 @@ npm install n8n-nodes-video-maker
 ### Option 2: Install from source
 
 ```bash
-git clone https://github.com/yourusername/n8n-nodes-video-maker.git
+git clone https://github.com/hungpt99-dev/n8n-nodes-video-maker.git
 cd n8n-nodes-video-maker
 npm install
 npm run build
@@ -108,7 +131,7 @@ cp -r dist/* ~/.n8n/custom/
 #### Advanced Settings
 
 - **Retry Count**: Number of retry attempts on failure
-- **Retry Delay**: Seconds between retries
+- **Retry Delay**: Milliseconds between retries
 - **Log Level**: None, Basic, or Detailed
 - **Cleanup Temp Files**: Remove temporary files after processing
 
@@ -121,7 +144,22 @@ cp -r dist/* ~/.n8n/custom/
   "nodes": [
     {
       "parameters": {
-        "urls": "https://example.com/image1.jpg\nhttps://example.com/image2.jpg\nhttps://example.com/image3.jpg"
+        "imagesSource": "url",
+        "imageUrls": "https://example.com/image1.jpg\nhttps://example.com/image2.jpg\nhttps://example.com/image3.jpg",
+        "audioSource": "url",
+        "audioUrl": "https://example.com/music.mp3",
+        "outputFormat": "mp4-h264",
+        "resolution": "1080p",
+        "quality": "high",
+        "fps": 30,
+        "durationMode": "match-audio",
+        "defaultImageDuration": 3,
+        "defaultTransition": "fade",
+        "transitionDuration": 0.5,
+        "kenBurnsEnabled": false,
+        "watermarkEnabled": false,
+        "textOverlayEnabled": false,
+        "cleanupTempFiles": true
       },
       "name": "Get Images",
       "type": "n8n-nodes-video-maker",
@@ -155,7 +193,26 @@ cp -r dist/* ~/.n8n/custom/
   "nodes": [
     {
       "parameters": {
-        "urls": "https://example.com/photo1.jpg"
+        "imagesSource": "url",
+        "imageUrls": "https://example.com/photo1.jpg",
+        "audioSource": "none",
+        "audioUrl": "",
+        "outputFormat": "mp4-h264",
+        "resolution": "vertical-9-16",
+        "quality": "high",
+        "fps": 30,
+        "durationMode": "match-audio",
+        "defaultImageDuration": 3,
+        "defaultTransition": "fade",
+        "transitionDuration": 0.5,
+        "kenBurnsEnabled": true,
+        "kenBurnsZoom": 1.3,
+        "kenBurnsDirection": "zoom-in",
+        "watermarkEnabled": false,
+        "textOverlayEnabled": true,
+        "textContent": "Check out our new product!",
+        "fontSize": 60,
+        "cleanupTempFiles": true
       },
       "name": "Get Photo",
       "type": "n8n-nodes-video-maker",
@@ -267,7 +324,7 @@ MIT License - see LICENSE file for details.
 
 ## Support
 
-- GitHub Issues: https://github.com/yourusername/n8n-nodes-video-maker/issues
+- GitHub Issues: https://github.com/hungpt99-dev/n8n-nodes-video-maker/issues
 - n8n Community Forum: https://community.n8n.io/
 
 ## Changelog

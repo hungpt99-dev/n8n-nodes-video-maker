@@ -8,6 +8,7 @@ import {
   TextAnimation,
   QualityPreset,
 } from '../types';
+import { t, normalizeLocale } from '../i18n';
 
 export interface ValidationResult {
   valid: boolean;
@@ -40,11 +41,7 @@ const ALLOWED_AUDIO_MIME_TYPES = [
   'audio/m4a',
 ];
 
-const ALLOWED_VIDEO_MIME_TYPES = [
-  'video/mp4',
-  'video/webm',
-  'video/quicktime',
-];
+const ALLOWED_VIDEO_MIME_TYPES = ['video/mp4', 'video/webm', 'video/quicktime'];
 
 const VALID_TRANSITIONS: TransitionType[] = [
   'none',
@@ -72,12 +69,7 @@ const VALID_RESOLUTIONS: ResolutionPreset[] = [
   'square-1-1',
 ];
 
-const VALID_QUALITIES: QualityPreset[] = [
-  'low',
-  'medium',
-  'high',
-  'ultra',
-];
+const VALID_QUALITIES: QualityPreset[] = ['low', 'medium', 'high', 'ultra'];
 
 const VALID_KEN_BURNS_DIRECTIONS: KenBurnsDirection[] = [
   'zoom-in',
@@ -88,118 +80,133 @@ const VALID_KEN_BURNS_DIRECTIONS: KenBurnsDirection[] = [
   'pan-down',
 ];
 
-export function validateOptions(options: Partial<VideoMakerOptions>): ValidationResult {
+export function validateOptions(
+  options: Partial<VideoMakerOptions>,
+  inputLocale: string = 'en'
+): ValidationResult {
+  const locale = normalizeLocale(inputLocale);
+  const l = (key: string, variables?: Record<string, string | number>) =>
+    t(`videoMaker.errors.${key}`, locale, variables);
   const errors: string[] = [];
 
   if (!options.imagesSource) {
-    errors.push('Images source is required (binary or url)');
+    errors.push(l('imagesSourceRequired'));
   }
 
   if (options.imagesSource === 'url' && (!options.imageUrls || options.imageUrls.length === 0)) {
-    errors.push('At least one image URL is required when source is url');
+    errors.push(l('imageUrlsRequired'));
   }
 
   if (!options.audioSource) {
-    errors.push('Audio source is required (binary or url)');
+    errors.push(l('audioSourceRequired'));
   }
 
   if (options.audioSource === 'url' && !options.audioUrl) {
-    errors.push('Audio URL is required when source is url');
+    errors.push(l('audioUrlRequired'));
   }
 
   if (!options.outputFormat) {
-    errors.push('Output format is required');
+    errors.push(l('outputFormatRequired'));
   }
 
   if (!options.resolution) {
-    errors.push('Resolution is required');
+    errors.push(l('resolutionRequired'));
   } else if (options.resolution !== 'custom' && !VALID_RESOLUTIONS.includes(options.resolution)) {
-    errors.push(`Invalid resolution: ${options.resolution}. Valid options: ${VALID_RESOLUTIONS.join(', ')}`);
+    errors.push(l('invalidResolution', { resolution: String(options.resolution) }));
   }
 
   if (options.resolution === 'custom') {
     if (!options.customWidth || options.customWidth < 1) {
-      errors.push('Custom width must be a positive number');
+      errors.push(l('customWidthRequired'));
     }
     if (!options.customHeight || options.customHeight < 1) {
-      errors.push('Custom height must be a positive number');
+      errors.push(l('customHeightRequired'));
     }
   }
 
   if (!options.quality) {
-    errors.push('Quality is required');
+    errors.push(l('qualityRequired'));
   } else if (!VALID_QUALITIES.includes(options.quality)) {
-    errors.push(`Invalid quality: ${options.quality}. Valid options: ${VALID_QUALITIES.join(', ')}`);
+    errors.push(l('invalidQuality', { quality: String(options.quality) }));
   }
 
   if (!options.fps || options.fps < 1 || options.fps > 120) {
-    errors.push('FPS must be between 1 and 120');
+    errors.push(l('invalidFps'));
   }
 
   if (!options.durationMode) {
-    errors.push('Duration mode is required');
+    errors.push(l('durationModeRequired'));
   }
 
-  if (options.durationMode === 'custom' && (!options.customDuration || options.customDuration < 0.1)) {
-    errors.push('Custom duration must be at least 0.1 seconds');
+  if (
+    options.durationMode === 'custom' &&
+    (!options.customDuration || options.customDuration < 0.1)
+  ) {
+    errors.push(l('invalidDuration'));
   }
 
   if (!options.defaultImageDuration || options.defaultImageDuration < 0.1) {
-    errors.push('Default image duration must be at least 0.1 seconds');
+    errors.push(l('defaultImageDurationMinimum'));
   }
 
   if (options.defaultTransition && !VALID_TRANSITIONS.includes(options.defaultTransition)) {
-    errors.push(`Invalid transition: ${options.defaultTransition}. Valid options: ${VALID_TRANSITIONS.join(', ')}`);
+    errors.push(l('invalidTransition', { transition: String(options.defaultTransition) }));
   }
 
   if (options.transitionDuration !== undefined && options.transitionDuration < 0) {
-    errors.push('Transition duration cannot be negative');
+    errors.push(l('transitionNonNegative'));
   }
 
-  if (options.transitionDuration !== undefined && options.transitionDuration > options.defaultImageDuration) {
-    errors.push('Transition duration cannot be longer than image duration');
+  if (
+    options.transitionDuration !== undefined &&
+    options.transitionDuration > options.defaultImageDuration
+  ) {
+    errors.push(l('transitionTooLong'));
   }
 
   if (options.kenBurnsEnabled) {
     if (!options.kenBurnsZoom || options.kenBurnsZoom < 1 || options.kenBurnsZoom > 3) {
-      errors.push('Ken Burns zoom must be between 1 and 3');
+      errors.push(l('kenBurnsRange'));
     }
 
-    if (options.kenBurnsDirection && !VALID_KEN_BURNS_DIRECTIONS.includes(options.kenBurnsDirection)) {
-      errors.push(`Invalid Ken Burns direction: ${options.kenBurnsDirection}`);
+    if (
+      options.kenBurnsDirection &&
+      !VALID_KEN_BURNS_DIRECTIONS.includes(options.kenBurnsDirection)
+    ) {
+      errors.push(l('kenBurnsDirectionInvalid', { direction: String(options.kenBurnsDirection) }));
     }
   }
 
   if (options.watermarkEnabled) {
     if (!options.watermarkSource) {
-      errors.push('Watermark source is required when watermark is enabled');
+      errors.push(l('watermarkSourceRequired'));
     }
 
-    if (options.watermarkOpacity < 0 || options.watermarkOpacity > 1) {
-      errors.push('Watermark opacity must be between 0 and 1');
+    if (options.watermarkOpacity < 0.1 || options.watermarkOpacity > 1) {
+      errors.push(l('watermarkOpacityRange'));
     }
 
     if (options.watermarkScale < 1 || options.watermarkScale > 100) {
-      errors.push('Watermark scale must be between 1 and 100');
+      errors.push(l('watermarkScaleRange'));
     }
   }
 
   if (options.textOverlayEnabled) {
     if (!options.textContent && (!options.textPerImage || options.textPerImage.length === 0)) {
-      errors.push('Text content is required when text overlay is enabled');
+      errors.push(l('invalidText'));
     }
 
     if (options.fontSize < 8 || options.fontSize > 200) {
-      errors.push('Font size must be between 8 and 200');
+      errors.push(l('fontSizeRange'));
     }
   }
 
   if (options.retryCount !== undefined && (options.retryCount < 0 || options.retryCount > 10)) {
-    errors.push('Retry count must be between 0 and 10');
+    errors.push(l('retryCountRange'));
   }
 
   if (options.retryDelay !== undefined && options.retryDelay < 0) {
-    errors.push('Retry delay cannot be negative');
+    errors.push(l('retryDelayNonNegative'));
   }
 
   return {
@@ -208,33 +215,33 @@ export function validateOptions(options: Partial<VideoMakerOptions>): Validation
   };
 }
 
-export function validateImageUrl(url: string): ValidationResult {
+export function validateImageUrl(url: string, inputLocale: string = 'en'): ValidationResult {
+  const locale = normalizeLocale(inputLocale);
+  const l = (key: string, variables?: Record<string, string | number>) =>
+    t(`videoMaker.errors.${key}`, locale, variables);
   const errors: string[] = [];
 
   if (!url || typeof url !== 'string') {
-    errors.push('URL must be a non-empty string');
+    errors.push(l('urlRequired'));
     return { valid: false, errors };
   }
 
+  let parsed: URL;
   try {
-    new URL(url);
+    parsed = new URL(url);
   } catch {
-    errors.push('Invalid URL format');
+    errors.push(l('urlInvalidFormat'));
+    return { valid: false, errors };
   }
 
-  const validProtocols = ['http:', 'https:'];
-  try {
-    const urlObj = new URL(url);
-    if (!validProtocols.includes(urlObj.protocol)) {
-      errors.push('URL must use HTTP or HTTPS protocol');
-    }
-  } catch {
+  if (!['http:', 'https:'].includes(parsed.protocol)) {
+    errors.push(l('urlProtocol'));
   }
 
   const allowedExtensions = ['.jpg', '.jpeg', '.png', '.webp', '.gif', '.bmp'];
   const extension = '.' + url.split('.').pop()?.toLowerCase();
   if (!allowedExtensions.includes(extension)) {
-    errors.push(`URL must point to an image file. Allowed extensions: ${allowedExtensions.join(', ')}`);
+    errors.push(l('imageExtension', { extensions: allowedExtensions.join(', ') }));
   }
 
   return {
@@ -243,24 +250,33 @@ export function validateImageUrl(url: string): ValidationResult {
   };
 }
 
-export function validateAudioUrl(url: string): ValidationResult {
+export function validateAudioUrl(url: string, inputLocale: string = 'en'): ValidationResult {
+  const locale = normalizeLocale(inputLocale);
+  const l = (key: string, variables?: Record<string, string | number>) =>
+    t(`videoMaker.errors.${key}`, locale, variables);
   const errors: string[] = [];
 
   if (!url || typeof url !== 'string') {
-    errors.push('URL must be a non-empty string');
+    errors.push(l('urlRequired'));
     return { valid: false, errors };
   }
 
+  let parsed: URL;
   try {
-    new URL(url);
+    parsed = new URL(url);
   } catch {
-    errors.push('Invalid URL format');
+    errors.push(l('urlInvalidFormat'));
+    return { valid: false, errors };
+  }
+
+  if (!['http:', 'https:'].includes(parsed.protocol)) {
+    errors.push(l('urlProtocol'));
   }
 
   const allowedExtensions = ['.mp3', '.wav', '.aac', '.ogg', '.m4a'];
   const extension = '.' + url.split('.').pop()?.toLowerCase();
   if (!allowedExtensions.includes(extension)) {
-    errors.push(`URL must point to an audio file. Allowed extensions: ${allowedExtensions.join(', ')}`);
+    errors.push(l('audioExtension', { extensions: allowedExtensions.join(', ') }));
   }
 
   return {
@@ -271,23 +287,29 @@ export function validateAudioUrl(url: string): ValidationResult {
 
 export function validateBinaryData(
   binaryData: { mimeType?: string; data?: Buffer },
-  allowedMimeTypes: string[]
+  allowedMimeTypes: string[],
+  inputLocale: string = 'en'
 ): ValidationResult {
+  const locale = normalizeLocale(inputLocale);
+  const l = (key: string, variables?: Record<string, string | number>) =>
+    t(`videoMaker.errors.${key}`, locale, variables);
   const errors: string[] = [];
 
   if (!binaryData) {
-    errors.push('Binary data is required');
+    errors.push(l('binaryRequired'));
     return { valid: false, errors };
   }
 
   if (!binaryData.mimeType) {
-    errors.push('MIME type is required');
+    errors.push(l('mimeRequired'));
   } else if (!allowedMimeTypes.includes(binaryData.mimeType)) {
-    errors.push(`Invalid MIME type: ${binaryData.mimeType}. Allowed types: ${allowedMimeTypes.join(', ')}`);
+    errors.push(
+      l('mimeAllowed', { mimeType: binaryData.mimeType, allowed: allowedMimeTypes.join(', ') })
+    );
   }
 
   if (!binaryData.data || binaryData.data.length === 0) {
-    errors.push('Binary data cannot be empty');
+    errors.push(l('binaryEmpty'));
   }
 
   return {
@@ -296,28 +318,41 @@ export function validateBinaryData(
   };
 }
 
-export function validateImageBinary(binaryData: { mimeType?: string; data?: Buffer }): ValidationResult {
-  return validateBinaryData(binaryData, ALLOWED_IMAGE_MIME_TYPES);
+export function validateImageBinary(
+  binaryData: { mimeType?: string; data?: Buffer },
+  inputLocale: string = 'en'
+): ValidationResult {
+  return validateBinaryData(binaryData, ALLOWED_IMAGE_MIME_TYPES, inputLocale);
 }
 
-export function validateAudioBinary(binaryData: { mimeType?: string; data?: Buffer }): ValidationResult {
-  return validateBinaryData(binaryData, ALLOWED_AUDIO_MIME_TYPES);
+export function validateAudioBinary(
+  binaryData: { mimeType?: string; data?: Buffer },
+  inputLocale: string = 'en'
+): ValidationResult {
+  return validateBinaryData(binaryData, ALLOWED_AUDIO_MIME_TYPES, inputLocale);
 }
 
-export function validateResolution(width: number, height: number): ValidationResult {
+export function validateResolution(
+  width: number,
+  height: number,
+  inputLocale: string = 'en'
+): ValidationResult {
+  const locale = normalizeLocale(inputLocale);
+  const l = (key: string, variables?: Record<string, string | number>) =>
+    t(`videoMaker.errors.${key}`, locale, variables);
   const errors: string[] = [];
 
   if (width < 1 || width > 7680) {
-    errors.push('Width must be between 1 and 7680 (8K)');
+    errors.push(l('widthRange'));
   }
 
   if (height < 1 || height > 4320) {
-    errors.push('Height must be between 1 and 4320 (8K)');
+    errors.push(l('heightRange'));
   }
 
   const aspectRatio = width / height;
   if (aspectRatio < 0.1 || aspectRatio > 10) {
-    errors.push('Unusual aspect ratio detected. Please verify dimensions are correct.');
+    errors.push(l('aspectRatio'));
   }
 
   return {
@@ -326,16 +361,19 @@ export function validateResolution(width: number, height: number): ValidationRes
   };
 }
 
-export function validateFilePath(filePath: string): ValidationResult {
+export function validateFilePath(filePath: string, inputLocale: string = 'en'): ValidationResult {
+  const locale = normalizeLocale(inputLocale);
+  const l = (key: string, variables?: Record<string, string | number>) =>
+    t(`videoMaker.errors.${key}`, locale, variables);
   const errors: string[] = [];
 
   if (!filePath || typeof filePath !== 'string') {
-    errors.push('File path must be a non-empty string');
+    errors.push(l('filePathRequired'));
     return { valid: false, errors };
   }
 
   if (filePath.includes('..') || filePath.includes('~')) {
-    errors.push('File path contains invalid characters');
+    errors.push(l('filePathInvalid'));
   }
 
   return {

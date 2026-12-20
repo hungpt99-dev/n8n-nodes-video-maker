@@ -1,0 +1,117 @@
+{
+  "name": "Video Maker - Ken Burns and Watermark",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "manual-trigger",
+      "name": "Manual Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [0, 0]
+    },
+    {
+      "parameters": {
+        "imagesSource": "url",
+        "imagesBinaryProperty": "data",
+        "imageUrls": "https://example.com/photo-1.jpg\nhttps://example.com/photo-2.jpg\nhttps://example.com/photo-3.jpg\nhttps://example.com/photo-4.jpg",
+        "audioSource": "url",
+        "audioBinaryProperty": "data",
+        "audioUrl": "https://example.com/background.mp3",
+        "outputFormat": "mp4-h265",
+        "resolution": "square-1-1",
+        "customWidth": 1080,
+        "customHeight": 1080,
+        "quality": "high",
+        "fps": 24,
+        "durationMode": "custom",
+        "customDuration": 20,
+        "defaultImageDuration": 5,
+        "defaultTransition": "dissolve",
+        "transitionDuration": 0.8,
+        "kenBurnsEnabled": true,
+        "kenBurnsZoom": 1.25,
+        "kenBurnsDirection": "pan-right",
+        "watermarkEnabled": true,
+        "watermarkSource": "url",
+        "watermarkBinaryProperty": "data",
+        "watermarkUrl": "https://example.com/watermark.png",
+        "watermarkPosition": "bottom-left",
+        "watermarkOpacity": 0.65,
+        "watermarkScale": 15,
+        "watermarkMargin": 24,
+        "textOverlayEnabled": true,
+        "textContent": "",
+        "textPerImage": "[{\"index\":0,\"text\":\"Scene one\"},{\"index\":1,\"text\":\"Scene two\"},{\"index\":2,\"text\":\"Scene three\"},{\"index\":3,\"text\":\"Scene four\"}]",
+        "fontName": "Arial",
+        "fontSize": 56,
+        "fontColor": "#FFFFFF",
+        "fontPath": "",
+        "textPosition": "bottom-center",
+        "textX": 0,
+        "textY": 0,
+        "textAnimation": "slide-in",
+        "animationDuration": 0.7,
+        "retryCount": 2,
+        "retryDelay": 1500,
+        "logLevel": "detailed",
+        "cleanupTempFiles": true
+      },
+      "id": "video-maker",
+      "name": "Video Maker",
+      "type": "n8n-nodes-video-maker",
+      "typeVersion": 1,
+      "position": [240, 0]
+    },
+    {
+      "parameters": {
+        "operation": "writeBinaryFile",
+        "dataPropertyName": "data",
+        "fileName": "ken-burns-watermark.mp4",
+        "options": {}
+      },
+      "id": "write-file",
+      "name": "Write Binary File",
+      "type": "n8n-nodes-base.writeBinaryFile",
+      "typeVersion": 1,
+      "position": [480, 0]
+    }
+  ],
+  "connections": {
+    "Manual Trigger": {
+      "main": [
+        [
+          {
+            "node": "Video Maker",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Video Maker": {
+      "main": [
+        [
+          {
+            "node": "Write Binary File",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "all",
+    "saveDataErrorExecution": "all",
+    "timezone": "Asia/Ho_Chi_Minh"
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": true
+  },
+  "tags": [],
+  "active": false,
+  "versionId": "ken-burns-watermark",
+  "id": "ken-burns-watermark"
+}
