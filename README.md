@@ -2,6 +2,8 @@
 
 An n8n community node for creating video slideshows from images and audio using FFmpeg.
 
+Sap Hang So digital stall marketplace
+
 ![Video Maker Node](nodes/VideoMaker/videomaker.svg)
 
 ## Features
