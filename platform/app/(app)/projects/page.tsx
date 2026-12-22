@@ -3,6 +3,7 @@ import { getAdminClient } from "@/lib/supabase/admin";
 import { n8nBaseUrl } from "@/lib/env";
 import { computeStats } from "@/lib/stats";
 import { nextRun } from "@/lib/schedule";
+import { getLocale, getTranslator } from "@/lib/i18n/server";
 import type { Project, Task } from "@/lib/types";
 import { ProjectsList, type ProjectWithMeta } from "@/components/app/projects-list";
 import { CreateProjectDialog } from "@/components/app/create-project-dialog";
@@ -13,6 +14,7 @@ export default async function ProjectsPage() {
   const user = await requireUser();
   const admin = getAdminClient();
   const profile = await getProfile(user.id);
+  const t = getTranslator(getLocale());
   const isAdmin = profile?.role === "admin";
 
   let projectIds: string[] | null = null;
@@ -66,10 +68,8 @@ export default async function ProjectsPage() {
     <div className="mx-auto max-w-6xl space-y-4">
       <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
         <div>
-          <h1 className="text-2xl font-semibold">Dự án</h1>
-          <p className="text-sm text-muted-foreground">
-            Quản lý lịch chạy, nội dung, duyệt và đăng tải cho từng dự án.
-          </p>
+          <h1 className="text-2xl font-semibold">{t("projects.title")}</h1>
+          <p className="text-sm text-muted-foreground">{t("projects.description")}</p>
         </div>
         <CreateProjectDialog />
       </div>

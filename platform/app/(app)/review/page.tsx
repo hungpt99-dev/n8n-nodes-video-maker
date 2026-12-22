@@ -1,6 +1,7 @@
 import { requireUser, getProfile } from "@/lib/auth";
 import { getAdminClient } from "@/lib/supabase/admin";
 import type { TaskWithProject } from "@/lib/types";
+import { getLocale, getTranslator } from "@/lib/i18n/server";
 import { ReviewQueue } from "@/components/app/review-queue";
 
 export const dynamic = "force-dynamic";
@@ -9,6 +10,7 @@ export default async function ReviewPage() {
   const user = await requireUser();
   const admin = getAdminClient();
   const profile = await getProfile(user.id);
+  const t = getTranslator(getLocale());
 
   let query = admin
     .from("tasks")
@@ -40,10 +42,8 @@ export default async function ReviewPage() {
   return (
     <div className="mx-auto max-w-7xl space-y-4">
       <div>
-        <h1 className="text-2xl font-semibold">Hàng đợi duyệt</h1>
-        <p className="text-sm text-muted-foreground">
-          Xem video, duyệt/từ chối, hoặc sửa nội dung và render lại. Phím A/R/E để nhanh.
-        </p>
+        <h1 className="text-2xl font-semibold">{t("review.title")}</h1>
+        <p className="text-sm text-muted-foreground">{t("review.description")}</p>
       </div>
       <ReviewQueue tasks={tasks} />
     </div>

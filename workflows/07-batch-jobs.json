@@ -1,0 +1,127 @@
+{
+  "name": "Video Maker - Batch Render with Job Overrides",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "manual-trigger",
+      "name": "Manual Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "imagesSource": "url",
+        "imagesBinaryProperty": "data",
+        "imageUrls": "https://example.com/reel-1.jpg\nhttps://example.com/reel-2.jpg\nhttps://example.com/reel-3.jpg",
+        "audioSource": "url",
+        "audioBinaryProperty": "data",
+        "audioUrl": "https://example.com/trend-audio.mp3",
+        "outputFormat": "mp4-h264",
+        "resolution": "vertical-9-16",
+        "customWidth": 1080,
+        "customHeight": 1920,
+        "quality": "high",
+        "fps": 30,
+        "durationMode": "custom",
+        "customDuration": 15,
+        "defaultImageDuration": 5,
+        "defaultTransition": "zoom-in",
+        "transitionDuration": 0.4,
+        "kenBurnsEnabled": true,
+        "kenBurnsZoom": 1.4,
+        "kenBurnsDirection": "zoom-in",
+        "watermarkEnabled": true,
+        "watermarkSource": "url",
+        "watermarkBinaryProperty": "data",
+        "watermarkUrl": "https://example.com/brand-mark.png",
+        "watermarkPosition": "top-right",
+        "watermarkOpacity": 0.9,
+        "watermarkScale": 12,
+        "watermarkMargin": 32,
+        "textOverlayEnabled": true,
+        "textContent": "Watch till the end",
+        "textPerImage": "",
+        "fontName": "Arial",
+        "fontSize": 80,
+        "fontColor": "#FFFFFF",
+        "fontPath": "",
+        "textPosition": "bottom-center",
+        "textX": 0,
+        "textY": 0,
+        "textAnimation": "typewriter",
+        "animationDuration": 1.2,
+        "retryCount": 1,
+        "retryDelay": 1000,
+        "logLevel": "basic",
+        "cleanupTempFiles": true,
+        "jobs": "[{\"resolution\":\"vertical-9-16\",\"cropMode\":\"crop-smart\"},{\"resolution\":\"square-1-1\"}]"
+      },
+      "id": "video-maker",
+      "name": "Video Maker",
+      "type": "n8n-nodes-video-maker.videoMaker",
+      "typeVersion": 1,
+      "position": [
+        240,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "writeBinaryFile",
+        "dataPropertyName": "data",
+        "fileName": "social-reel.mp4",
+        "options": {}
+      },
+      "id": "write-file",
+      "name": "Write Binary File",
+      "type": "n8n-nodes-base.writeBinaryFile",
+      "typeVersion": 1,
+      "position": [
+        480,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "Manual Trigger": {
+      "main": [
+        [
+          {
+            "node": "Video Maker",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Video Maker": {
+      "main": [
+        [
+          {
+            "node": "Write Binary File",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "all",
+    "saveDataErrorExecution": "all",
+    "timezone": "Asia/Ho_Chi_Minh"
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": true
+  },
+  "tags": [],
+  "active": false,
+  "versionId": "social-reel-9x16",
+  "id": "social-reel-9x16"
+}

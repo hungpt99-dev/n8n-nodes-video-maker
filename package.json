@@ -34,7 +34,10 @@
     "dist",
     "locales",
     "workflows",
-    "nodes/**/translations"
+    "nodes/**/translations",
+    "README.md",
+    "LICENSE",
+    "CHANGELOG.md"
   ],
   "scripts": {
     "build": "node scripts/generate-node-translations.js && tsc && gulp",
@@ -46,7 +49,11 @@
     "test": "jest",
     "test:watch": "jest --watch",
     "test:coverage": "jest --coverage",
-    "preinstall": "node check-ffmpeg.js || true"
+    "preinstall": "node check-ffmpeg.js || true",
+    "check:strings": "node scripts/check-hardcoded-strings.js",
+    "check:i18n": "node scripts/check-i18n-keys.js",
+    "test:e2e": "jest test/e2e-render.test.ts",
+    "check:admin-i18n": "node scripts/check-admin-i18n.js"
   },
   "dependencies": {
     "n8n-workflow": "^1.0.0",

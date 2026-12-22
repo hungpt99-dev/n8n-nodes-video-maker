@@ -1,4 +1,4 @@
-import { IExecuteFunctions, INodeExecutionData, INodeProperties, IBinaryData } from 'n8n-workflow';
+import { IExecuteFunctions, INodeExecutionData, IBinaryData } from 'n8n-workflow';
 
 export interface VideoMakerOptions {
   imagesSource: 'binary' | 'url';
@@ -48,6 +48,42 @@ export interface VideoMakerOptions {
   retryDelay: number;
   logLevel: 'none' | 'basic' | 'detailed';
   cleanupTempFiles: boolean;
+  imageItems?: ImageItem[];
+  cropMode?: CropMode;
+  captionSrt?: string;
+  captionStyle?: Partial<CaptionStyle>;
+  voiceoverUrl?: string;
+  bgmUrl?: string;
+  bgmVolume?: number;
+  duckingEnabled?: boolean;
+  duckingLevel?: number;
+  bgmFadeOutSeconds?: number;
+  normalizeAudio?: boolean;
+  thumbnailEnabled?: boolean;
+  thumbnailTime?: number;
+  progressWebhookUrl?: string;
+  previewMode?: boolean;
+  minDuration?: number;
+  maxDuration?: number;
+}
+
+export type CropMode = 'none' | 'pad' | 'crop-center' | 'crop-smart';
+
+export interface ImageItem {
+  url?: string;
+  binaryProperty?: string;
+  duration?: number;
+  text?: string;
+  order?: number;
+}
+
+export interface CaptionStyle {
+  fontName: string;
+  fontSize: number;
+  fontColor: string;
+  highlightColor: string;
+  position: 'top' | 'center' | 'bottom';
+  margin: number;
 }
 
 export type ResolutionPreset = '1080p' | '720p' | '480p' | 'vertical-9-16' | 'square-1-1';

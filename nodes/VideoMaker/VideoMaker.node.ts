@@ -4,17 +4,30 @@ import {
   INodeType,
   INodeTypeDescription,
   INodeProperties,
+  NodeOperationError,
 } from 'n8n-workflow';
 import * as fs from 'fs';
 import * as path from 'path';
 import axios, { type AxiosResponse } from 'axios';
-import { exec, execFile } from 'child_process';
+import { execFile, spawn } from 'child_process';
 import ffmpegStatic from 'ffmpeg-static';
 import { createFFmpegCommand } from '../../lib/ffmpeg/commands';
-import { t, normalizeLocale } from '../../lib/i18n';
+import { createThumbnailCommand, parseFfmpegTime } from '../../lib/ffmpeg/thumbnail';
+import { scalePreviewResolution, validateVideoLength } from '../../lib/ffmpeg/features';
+import { parseCaptions } from '../../lib/captions/parse';
+import { t, getLocale, normalizeLocale } from '../../lib/i18n';
 import type { SupportedLocale } from '../../lib/i18n';
 import { validateImageUrl } from '../../lib/utils/validation';
-import type { ProcessedImage, VideoMakerOptions } from '../../lib/types';
+import { parseCaptionStyle, parseImageItems, parseJobs } from '../../lib/utils/inputs';
+import { parseFfmpegProgress, ProgressWebhook } from '../../lib/utils/progressWebhook';
+import { isTransientError, withRetry } from '../../lib/utils/retry';
+import type {
+  CaptionStyle,
+  CropMode,
+  ImageItem,
+  ProcessedImage,
+  VideoMakerOptions,
+} from '../../lib/types';
 
 const RESOLUTION_PRESETS: Record<string, { width: number; height: number }> = {
   '480p': { width: 854, height: 480 },
@@ -87,6 +100,15 @@ export class VideoMaker implements INodeType {
         displayOptions: { show: { imagesSource: ['url'] } },
       },
       {
+        displayName: t('videoMaker.parameters.imageItems.displayName'),
+        name: 'imageItems',
+        type: 'json',
+        description: t('videoMaker.parameters.imageItems.description'),
+        default: '',
+        placeholder: t('videoMaker.parameters.imageItems.placeholder'),
+        displayOptions: { show: { imagesSource: ['url'] } },
+      },
+      {
         displayName: t('videoMaker.parameters.audioSource.displayName'),
         name: 'audioSource',
         type: 'options',
@@ -115,6 +137,64 @@ export class VideoMaker implements INodeType {
         default: '',
         placeholder: t('videoMaker.parameters.audioUrl.placeholder'),
         displayOptions: { show: { audioSource: ['url'] } },
+      },
+      {
+        displayName: t('videoMaker.parameters.voiceoverUrl.displayName'),
+        name: 'voiceoverUrl',
+        type: 'string',
+        description: t('videoMaker.parameters.voiceoverUrl.description'),
+        default: '',
+        placeholder: t('videoMaker.parameters.voiceoverUrl.placeholder'),
+      },
+      {
+        displayName: t('videoMaker.parameters.bgmUrl.displayName'),
+        name: 'bgmUrl',
+        type: 'string',
+        description: t('videoMaker.parameters.bgmUrl.description'),
+        default: '',
+        placeholder: t('videoMaker.parameters.bgmUrl.placeholder'),
+      },
+      {
+        displayName: t('videoMaker.parameters.bgmVolume.displayName'),
+        name: 'bgmVolume',
+        type: 'number',
+        description: t('videoMaker.parameters.bgmVolume.description'),
+        default: 0.3,
+        typeOptions: { min: 0, max: 1, step: 0.05 },
+        displayOptions: { show: { bgmUrl: [{ _cnd: { not: '' } }] } },
+      },
+      {
+        displayName: t('videoMaker.parameters.duckingEnabled.displayName'),
+        name: 'duckingEnabled',
+        type: 'boolean',
+        description: t('videoMaker.parameters.duckingEnabled.description'),
+        default: true,
+        displayOptions: { show: { bgmUrl: [{ _cnd: { not: '' } }] } },
+      },
+      {
+        displayName: t('videoMaker.parameters.duckingLevel.displayName'),
+        name: 'duckingLevel',
+        type: 'number',
+        description: t('videoMaker.parameters.duckingLevel.description'),
+        default: -12,
+        typeOptions: { min: -40, max: 0, step: 1 },
+        displayOptions: { show: { bgmUrl: [{ _cnd: { not: '' } }], duckingEnabled: [true] } },
+      },
+      {
+        displayName: t('videoMaker.parameters.bgmFadeOutSeconds.displayName'),
+        name: 'bgmFadeOutSeconds',
+        type: 'number',
+        description: t('videoMaker.parameters.bgmFadeOutSeconds.description'),
+        default: 1,
+        typeOptions: { min: 0, max: 10, step: 0.1 },
+        displayOptions: { show: { bgmUrl: [{ _cnd: { not: '' } }] } },
+      },
+      {
+        displayName: t('videoMaker.parameters.normalizeAudio.displayName'),
+        name: 'normalizeAudio',
+        type: 'boolean',
+        description: t('videoMaker.parameters.normalizeAudio.description'),
+        default: true,
       },
       {
         displayName: t('videoMaker.parameters.outputFormat.displayName'),
@@ -163,6 +243,20 @@ export class VideoMaker implements INodeType {
         default: 1080,
         placeholder: t('videoMaker.parameters.customHeight.placeholder'),
         displayOptions: { show: { resolution: ['custom'] } },
+      },
+      {
+        displayName: t('videoMaker.parameters.cropMode.displayName'),
+        name: 'cropMode',
+        type: 'options',
+        description: t('videoMaker.parameters.cropMode.description'),
+        options: [
+          { name: t('videoMaker.parameters.cropMode.options.none'), value: 'none' },
+          { name: t('videoMaker.parameters.cropMode.options.pad'), value: 'pad' },
+          { name: t('videoMaker.parameters.cropMode.options.crop-center'), value: 'crop-center' },
+          { name: t('videoMaker.parameters.cropMode.options.crop-smart'), value: 'crop-smart' },
+        ],
+        default: 'none',
+        displayOptions: { hide: { kenBurnsEnabled: [true] } },
       },
       {
         displayName: t('videoMaker.parameters.quality.displayName'),
@@ -579,6 +673,79 @@ export class VideoMaker implements INodeType {
         displayOptions: { show: { textOverlayEnabled: [true] } },
       },
       {
+        displayName: t('videoMaker.parameters.captions.displayName'),
+        name: 'captions',
+        type: 'string',
+        typeOptions: { rows: 5 },
+        description: t('videoMaker.parameters.captions.description'),
+        default: '',
+        placeholder: t('videoMaker.parameters.captions.placeholder'),
+      },
+      {
+        displayName: t('videoMaker.parameters.captionStyle.displayName'),
+        name: 'captionStyle',
+        type: 'json',
+        description: t('videoMaker.parameters.captionStyle.description'),
+        default: '',
+        placeholder: t('videoMaker.parameters.captionStyle.placeholder'),
+        displayOptions: { show: { captions: [{ _cnd: { not: '' } }] } },
+      },
+      {
+        displayName: t('videoMaker.parameters.thumbnailEnabled.displayName'),
+        name: 'thumbnailEnabled',
+        type: 'boolean',
+        description: t('videoMaker.parameters.thumbnailEnabled.description'),
+        default: true,
+      },
+      {
+        displayName: t('videoMaker.parameters.thumbnailTime.displayName'),
+        name: 'thumbnailTime',
+        type: 'number',
+        description: t('videoMaker.parameters.thumbnailTime.description'),
+        default: 0.5,
+        typeOptions: { min: 0, step: 0.1 },
+        displayOptions: { show: { thumbnailEnabled: [true] } },
+      },
+      {
+        displayName: t('videoMaker.parameters.progressWebhookUrl.displayName'),
+        name: 'progressWebhookUrl',
+        type: 'string',
+        description: t('videoMaker.parameters.progressWebhookUrl.description'),
+        default: '',
+        placeholder: t('videoMaker.parameters.progressWebhookUrl.placeholder'),
+      },
+      {
+        displayName: t('videoMaker.parameters.previewMode.displayName'),
+        name: 'previewMode',
+        type: 'boolean',
+        description: t('videoMaker.parameters.previewMode.description'),
+        default: false,
+      },
+      {
+        displayName: t('videoMaker.parameters.minDuration.displayName'),
+        name: 'minDuration',
+        type: 'number',
+        description: t('videoMaker.parameters.minDuration.description'),
+        default: 3,
+        typeOptions: { min: 0, step: 0.1 },
+      },
+      {
+        displayName: t('videoMaker.parameters.maxDuration.displayName'),
+        name: 'maxDuration',
+        type: 'number',
+        description: t('videoMaker.parameters.maxDuration.description'),
+        default: 60,
+        typeOptions: { min: 1, step: 1 },
+      },
+      {
+        displayName: t('videoMaker.parameters.jobs.displayName'),
+        name: 'jobs',
+        type: 'json',
+        description: t('videoMaker.parameters.jobs.description'),
+        default: '',
+        placeholder: t('videoMaker.parameters.jobs.placeholder'),
+      },
+      {
         displayName: t('videoMaker.parameters.retryCount.displayName'),
         name: 'retryCount',
         type: 'number',
@@ -622,322 +789,624 @@ export class VideoMaker implements INodeType {
     const locale = normalizeLocale(process.env.N8N_DEFAULT_LOCALE);
 
     for (let itemIndex = 0; itemIndex < items.length; itemIndex++) {
-      const tempFiles: string[] = [];
-      let tmpDir = '';
-      try {
-        const options: VideoMakerOptions = {
-          imagesSource: this.getNodeParameter('imagesSource', itemIndex) as 'binary' | 'url',
-          imagesBinaryProperty: this.getNodeParameter('imagesBinaryProperty', itemIndex) as string,
-          imageUrls: parseUrls((this.getNodeParameter('imageUrls', itemIndex) as string) || ''),
-          audioSource: this.getNodeParameter('audioSource', itemIndex) as 'binary' | 'url' | 'none',
-          audioBinaryProperty: this.getNodeParameter('audioBinaryProperty', itemIndex) as string,
-          audioUrl: this.getNodeParameter('audioUrl', itemIndex) as string,
-          outputFormat: this.getNodeParameter('outputFormat', itemIndex) as
-            | 'mp4-h264'
-            | 'mp4-h265'
-            | 'webm',
-          resolution: this.getNodeParameter('resolution', itemIndex) as
-            | '1080p'
-            | '720p'
-            | '480p'
-            | 'vertical-9-16'
-            | 'square-1-1'
-            | 'custom',
-          customWidth: this.getNodeParameter('customWidth', itemIndex) as number,
-          customHeight: this.getNodeParameter('customHeight', itemIndex) as number,
-          quality: this.getNodeParameter('quality', itemIndex) as
-            | 'low'
-            | 'medium'
-            | 'high'
-            | 'ultra',
-          fps: this.getNodeParameter('fps', itemIndex) as number,
-          durationMode: this.getNodeParameter('durationMode', itemIndex) as
-            | 'match-audio'
-            | 'per-image-total'
-            | 'custom',
-          customDuration: this.getNodeParameter('customDuration', itemIndex) as number,
-          defaultImageDuration: this.getNodeParameter('defaultImageDuration', itemIndex) as number,
-          defaultTransition: this.getNodeParameter('defaultTransition', itemIndex) as
-            | 'none'
-            | 'fade'
-            | 'slide-left'
-            | 'slide-right'
-            | 'slide-up'
-            | 'slide-down'
-            | 'dissolve'
-            | 'zoom-in'
-            | 'zoom-out'
-            | 'wipe-left'
-            | 'wipe-right'
-            | 'wipe-up'
-            | 'wipe-down'
-            | 'rotate-clockwise'
-            | 'rotate-counterclockwise',
-          transitionDuration: this.getNodeParameter('transitionDuration', itemIndex) as number,
-          kenBurnsEnabled: this.getNodeParameter('kenBurnsEnabled', itemIndex) as boolean,
-          kenBurnsZoom: this.getNodeParameter('kenBurnsZoom', itemIndex) as number,
-          kenBurnsDirection: this.getNodeParameter('kenBurnsDirection', itemIndex) as
-            | 'zoom-in'
-            | 'zoom-out'
-            | 'pan-left'
-            | 'pan-right'
-            | 'pan-up'
-            | 'pan-down',
-          watermarkEnabled: this.getNodeParameter('watermarkEnabled', itemIndex) as boolean,
-          watermarkSource: this.getNodeParameter('watermarkSource', itemIndex) as 'binary' | 'url',
-          watermarkBinaryProperty: this.getNodeParameter(
-            'watermarkBinaryProperty',
-            itemIndex
-          ) as string,
-          watermarkUrl: this.getNodeParameter('watermarkUrl', itemIndex) as string,
-          watermarkPosition: this.getNodeParameter('watermarkPosition', itemIndex) as
-            | 'top-left'
-            | 'top-center'
-            | 'top-right'
-            | 'center-left'
-            | 'center'
-            | 'center-right'
-            | 'bottom-left'
-            | 'bottom-center'
-            | 'bottom-right',
-          watermarkOpacity: this.getNodeParameter('watermarkOpacity', itemIndex) as number,
-          watermarkScale: this.getNodeParameter('watermarkScale', itemIndex) as number,
-          watermarkMargin: this.getNodeParameter('watermarkMargin', itemIndex) as number,
-          textOverlayEnabled: this.getNodeParameter('textOverlayEnabled', itemIndex) as boolean,
-          textContent: this.getNodeParameter('textContent', itemIndex) as string,
-          textPerImage: parseTextPerImage(
-            this.getNodeParameter('textPerImage', itemIndex) as string,
-            locale
-          ),
-          fontName: this.getNodeParameter('fontName', itemIndex) as string,
-          fontSize: this.getNodeParameter('fontSize', itemIndex) as number,
-          fontColor: this.getNodeParameter('fontColor', itemIndex) as string,
-          fontPath: this.getNodeParameter('fontPath', itemIndex) as string,
-          textPosition: this.getNodeParameter('textPosition', itemIndex) as
-            | 'top-left'
-            | 'top-center'
-            | 'top-right'
-            | 'center-left'
-            | 'center'
-            | 'center-right'
-            | 'bottom-left'
-            | 'bottom-center'
-            | 'bottom-right'
-            | 'custom',
-          textX: this.getNodeParameter('textX', itemIndex) as number,
-          textY: this.getNodeParameter('textY', itemIndex) as number,
-          textAnimation: this.getNodeParameter('textAnimation', itemIndex) as
-            | 'none'
-            | 'fade-in'
-            | 'fade-out'
-            | 'slide-in'
-            | 'typewriter',
-          animationDuration: this.getNodeParameter('animationDuration', itemIndex) as number,
-          retryCount: this.getNodeParameter('retryCount', itemIndex) as number,
-          retryDelay: this.getNodeParameter('retryDelay', itemIndex) as number,
-          logLevel: this.getNodeParameter('logLevel', itemIndex) as 'none' | 'basic' | 'detailed',
-          cleanupTempFiles: this.getNodeParameter('cleanupTempFiles', itemIndex) as boolean,
-        };
-
-        if (options.imageUrls.length === 0 && options.imagesSource === 'url') {
-          throw new Error(t('videoMaker.errors.noImageUrls', locale));
+      const baseParams = collectParameters.call(this, itemIndex);
+      const jobs = parseJobs(String(baseParams.jobs ?? ''), locale);
+      const variants: Array<Record<string, unknown>> = jobs.length > 0 ? jobs : [{}];
+      for (const job of variants) {
+        const params = { ...baseParams, ...job };
+        const options = buildOptions(params, locale);
+        try {
+          result[0].push(await renderVideo(this, itemIndex, options, items, locale));
+        } catch (error) {
+          throw new NodeOperationError(
+            this.getNode(),
+            error instanceof Error ? error : new Error(String(error)),
+            { itemIndex }
+          );
         }
-
-        tmpDir = (process.env.TMPDIR || '/tmp') + '/video_' + Date.now() + '_' + itemIndex;
-        fs.mkdirSync(tmpDir, { recursive: true });
-
-        const imagePaths: string[] = [];
-        if (options.imagesSource === 'url') {
-          for (const url of options.imageUrls) {
-            const result = validateImageUrl(url, locale);
-            if (!result.valid) throw new Error(result.errors[0]);
-          }
-        }
-        if (options.imagesSource === 'binary') {
-          const binaryData = items[itemIndex].binary?.[options.imagesBinaryProperty];
-          if (!binaryData) {
-            throw new Error(
-              t('videoMaker.errors.binaryPropertyMissing', locale, {
-                property: options.imagesBinaryProperty,
-              })
-            );
-          }
-          if (!binaryData.mimeType || !IMAGE_MIME_TYPES.has(binaryData.mimeType)) {
-            throw new Error(
-              t('videoMaker.errors.invalidMimeType', locale, {
-                mimeType: binaryData.mimeType ?? 'unknown',
-              })
-            );
-          }
-          const ext = getFileExtension(binaryData.mimeType);
-          const filePath = path.join(tmpDir, `img_${imagePaths.length}.${ext}`);
-          fs.writeFileSync(filePath, binaryToBuffer(binaryData.data));
-          imagePaths.push(filePath);
-          tempFiles.push(filePath);
-        } else {
-          for (const url of options.imageUrls) {
-            const filePath = path.join(tmpDir, `img_${imagePaths.length}.jpg`);
-            const response = await axios.get(url, { responseType: 'arraybuffer', timeout: 30000 });
-            assertMediaType(response, 'image', locale);
-            fs.writeFileSync(filePath, Buffer.from(response.data));
-            imagePaths.push(filePath);
-            tempFiles.push(filePath);
-          }
-        }
-
-        if (imagePaths.length === 0) {
-          throw new Error(t('videoMaker.errors.noImages', locale));
-        }
-
-        let audioPath: string | undefined;
-        if (options.audioSource === 'binary') {
-          const binaryData = items[itemIndex].binary?.[options.audioBinaryProperty];
-          if (!binaryData) {
-            throw new Error(
-              t('videoMaker.errors.binaryPropertyMissing', locale, {
-                property: options.audioBinaryProperty,
-              })
-            );
-          }
-          if (!binaryData.mimeType || !AUDIO_MIME_TYPES.has(binaryData.mimeType)) {
-            throw new Error(
-              t('videoMaker.errors.invalidMimeType', locale, {
-                mimeType: binaryData.mimeType ?? 'unknown',
-              })
-            );
-          }
-          audioPath = path.join(tmpDir, 'audio.mp3');
-          fs.writeFileSync(audioPath, binaryToBuffer(binaryData.data));
-          tempFiles.push(audioPath);
-        } else if (options.audioSource === 'url' && options.audioUrl) {
-          audioPath = path.join(tmpDir, 'audio.mp3');
-          const response = await axios.get(options.audioUrl, {
-            responseType: 'arraybuffer',
-            timeout: 30000,
-          });
-          assertMediaType(response, 'audio', locale);
-          fs.writeFileSync(audioPath, Buffer.from(response.data));
-          tempFiles.push(audioPath);
-        }
-
-        let watermarkPath: string | undefined;
-        if (options.watermarkEnabled) {
-          if (options.watermarkSource === 'binary') {
-            const binaryData = items[itemIndex].binary?.[options.watermarkBinaryProperty];
-            if (!binaryData) {
-              throw new Error(
-                t('videoMaker.errors.binaryPropertyMissing', locale, {
-                  property: options.watermarkBinaryProperty,
-                })
-              );
-            }
-            watermarkPath = path.join(tmpDir, 'watermark.png');
-            fs.writeFileSync(watermarkPath, binaryToBuffer(binaryData.data));
-            tempFiles.push(watermarkPath);
-          } else if (options.watermarkUrl) {
-            watermarkPath = path.join(tmpDir, 'watermark.png');
-            const response = await axios.get(options.watermarkUrl, {
-              responseType: 'arraybuffer',
-              timeout: 30000,
-            });
-            assertMediaType(response, 'image', locale);
-            fs.writeFileSync(watermarkPath, Buffer.from(response.data));
-            tempFiles.push(watermarkPath);
-          }
-        }
-
-        const resolution =
-          options.resolution === 'custom'
-            ? { width: options.customWidth || 1920, height: options.customHeight || 1080 }
-            : (RESOLUTION_PRESETS[options.resolution] ?? RESOLUTION_PRESETS['1080p']);
-        const outputExt = options.outputFormat === 'webm' ? 'webm' : 'mp4';
-        const outputPath = path.join(tmpDir, `output.${outputExt}`);
-
-        const audioDuration = audioPath ? await probeDuration(audioPath) : 0;
-        const totalDuration =
-          options.durationMode === 'custom'
-            ? (options.customDuration ?? options.defaultImageDuration)
-            : options.durationMode === 'match-audio' && audioDuration > 0
-              ? audioDuration
-              : options.defaultImageDuration * imagePaths.length;
-        const durationPerImage = Math.max(0.1, totalDuration / imagePaths.length);
-        const processedImages: ProcessedImage[] = imagePaths.map((imagePath, index) => ({
-          path: imagePath,
-          width: resolution.width,
-          height: resolution.height,
-          duration: durationPerImage,
-          order: index,
-          kenBurnsEnabled: options.kenBurnsEnabled,
-          kenBurnsZoom: options.kenBurnsZoom,
-          kenBurnsDirection: options.kenBurnsDirection,
-        }));
-        const processedAudio = audioPath ? { path: audioPath, duration: audioDuration } : undefined;
-        const processedWatermark = watermarkPath
-          ? { path: watermarkPath, width: 1, height: 1, duration: 1, order: 0 }
-          : undefined;
-
-        const cmd = createFFmpegCommand({
-          images: processedImages,
-          audio: processedAudio,
-          options,
-          outputPath,
-          progressCallback: () => undefined,
-          watermark: processedWatermark,
-        });
-
-        if (options.logLevel !== 'none') {
-          console.log(t('videoMaker.logs.creatingVideo', locale));
-        }
-
-        await new Promise<void>((resolve, reject) => {
-          exec(cmd, (error) => {
-            if (error) reject(error);
-            else resolve();
-          });
-        });
-
-        if (!fs.existsSync(outputPath)) {
-          throw new Error(t('videoMaker.errors.noOutput', locale));
-        }
-
-        const fileBuffer = fs.readFileSync(outputPath);
-        const isWebm = options.outputFormat === 'webm';
-
-        result[0].push({
-          binary: {
-            data: {
-              data: fileBuffer.toString('base64'),
-              mimeType: isWebm ? 'video/webm' : 'video/mp4',
-              fileExtension: isWebm ? 'webm' : 'mp4',
-              fileName: `video_${Date.now()}.${isWebm ? 'webm' : 'mp4'}`,
-            },
-          },
-          json: {
-            success: true,
-            format: options.outputFormat,
-            resolution: `${resolution.width}x${resolution.height}`,
-            createdAt: new Date().toISOString(),
-          },
-        });
-
-        if (options.cleanupTempFiles) {
-          cleanup(tempFiles.concat([tmpDir]));
-        }
-      } catch (error) {
-        if (tmpDir) {
-          try {
-            fs.rmSync(tmpDir, { recursive: true, force: true });
-          } catch {
-            // Best-effort cleanup; do not mask the original error.
-          }
-        }
-        // Throw so n8n marks the item/workflow as failed and retry logic applies.
-        throw error instanceof Error ? error : new Error(String(error));
       }
     }
 
     return result;
   }
+}
+
+function collectParameters(this: IExecuteFunctions, itemIndex: number): Record<string, unknown> {
+  const names = [
+    'imagesSource',
+    'imagesBinaryProperty',
+    'imageUrls',
+    'imageItems',
+    'audioSource',
+    'audioBinaryProperty',
+    'audioUrl',
+    'outputFormat',
+    'resolution',
+    'customWidth',
+    'customHeight',
+    'quality',
+    'fps',
+    'durationMode',
+    'customDuration',
+    'defaultImageDuration',
+    'defaultTransition',
+    'transitionDuration',
+    'kenBurnsEnabled',
+    'kenBurnsZoom',
+    'kenBurnsDirection',
+    'watermarkEnabled',
+    'watermarkSource',
+    'watermarkBinaryProperty',
+    'watermarkUrl',
+    'watermarkPosition',
+    'watermarkOpacity',
+    'watermarkScale',
+    'watermarkMargin',
+    'textOverlayEnabled',
+    'textContent',
+    'textPerImage',
+    'fontName',
+    'fontSize',
+    'fontColor',
+    'fontPath',
+    'textPosition',
+    'textX',
+    'textY',
+    'textAnimation',
+    'animationDuration',
+    'captions',
+    'captionStyle',
+    'cropMode',
+    'voiceoverUrl',
+    'bgmUrl',
+    'bgmVolume',
+    'duckingEnabled',
+    'duckingLevel',
+    'bgmFadeOutSeconds',
+    'normalizeAudio',
+    'thumbnailEnabled',
+    'thumbnailTime',
+    'progressWebhookUrl',
+    'previewMode',
+    'minDuration',
+    'maxDuration',
+    'retryCount',
+    'retryDelay',
+    'logLevel',
+    'cleanupTempFiles',
+    'jobs',
+  ];
+  const raw: Record<string, unknown> = {};
+  for (const name of names) raw[name] = this.getNodeParameter(name, itemIndex);
+  return raw;
+}
+
+function toNumber(value: unknown, fallback: number): number {
+  const parsed = typeof value === 'number' ? value : Number.parseFloat(String(value ?? ''));
+  return Number.isFinite(parsed) ? parsed : fallback;
+}
+
+function buildOptions(raw: Record<string, unknown>, locale: SupportedLocale): VideoMakerOptions {
+  const imageUrls = Array.isArray(raw.imageUrls)
+    ? (raw.imageUrls as unknown[]).map(String)
+    : parseUrls(String(raw.imageUrls ?? ''));
+  const imageItems = parseImageItems(
+    Array.isArray(raw.imageItems) ? JSON.stringify(raw.imageItems) : String(raw.imageItems ?? ''),
+    locale
+  );
+  const captionStyle =
+    raw.captionStyle && typeof raw.captionStyle === 'object'
+      ? (raw.captionStyle as Partial<CaptionStyle>)
+      : parseCaptionStyle(String(raw.captionStyle ?? ''), locale);
+  const textPerImageValue = Array.isArray(raw.textPerImage)
+    ? JSON.stringify(raw.textPerImage)
+    : String(raw.textPerImage ?? '');
+
+  return {
+    imagesSource: raw.imagesSource as 'binary' | 'url',
+    imagesBinaryProperty: String(raw.imagesBinaryProperty ?? 'data'),
+    imageUrls,
+    imageItems,
+    audioSource: raw.audioSource as 'binary' | 'url' | 'none',
+    audioBinaryProperty: String(raw.audioBinaryProperty ?? 'data'),
+    audioUrl: String(raw.audioUrl ?? ''),
+    outputFormat: raw.outputFormat as VideoMakerOptions['outputFormat'],
+    resolution: raw.resolution as VideoMakerOptions['resolution'],
+    customWidth: toNumber(raw.customWidth, 1920),
+    customHeight: toNumber(raw.customHeight, 1080),
+    quality: raw.quality as VideoMakerOptions['quality'],
+    fps: toNumber(raw.fps, 30),
+    durationMode: raw.durationMode as VideoMakerOptions['durationMode'],
+    customDuration: toNumber(raw.customDuration, 10),
+    defaultImageDuration: toNumber(raw.defaultImageDuration, 3),
+    defaultTransition: raw.defaultTransition as VideoMakerOptions['defaultTransition'],
+    transitionDuration: toNumber(raw.transitionDuration, 0.5),
+    kenBurnsEnabled: Boolean(raw.kenBurnsEnabled),
+    kenBurnsZoom: toNumber(raw.kenBurnsZoom, 1.2),
+    kenBurnsDirection: raw.kenBurnsDirection as VideoMakerOptions['kenBurnsDirection'],
+    watermarkEnabled: Boolean(raw.watermarkEnabled),
+    watermarkSource: raw.watermarkSource as 'binary' | 'url',
+    watermarkBinaryProperty: String(raw.watermarkBinaryProperty ?? 'data'),
+    watermarkUrl: String(raw.watermarkUrl ?? ''),
+    watermarkPosition: raw.watermarkPosition as VideoMakerOptions['watermarkPosition'],
+    watermarkOpacity: toNumber(raw.watermarkOpacity, 0.8),
+    watermarkScale: toNumber(raw.watermarkScale, 20),
+    watermarkMargin: toNumber(raw.watermarkMargin, 10),
+    textOverlayEnabled: Boolean(raw.textOverlayEnabled),
+    textContent: String(raw.textContent ?? ''),
+    textPerImage: parseTextPerImage(textPerImageValue, locale),
+    fontName: String(raw.fontName ?? 'Arial'),
+    fontSize: toNumber(raw.fontSize, 48),
+    fontColor: String(raw.fontColor ?? '#FFFFFF'),
+    fontPath: String(raw.fontPath ?? ''),
+    textPosition: raw.textPosition as VideoMakerOptions['textPosition'],
+    textX: toNumber(raw.textX, 0),
+    textY: toNumber(raw.textY, 0),
+    textAnimation: raw.textAnimation as VideoMakerOptions['textAnimation'],
+    animationDuration: toNumber(raw.animationDuration, 0.5),
+    cropMode: raw.cropMode as CropMode,
+    captionSrt: String(raw.captions ?? ''),
+    captionStyle,
+    voiceoverUrl: String(raw.voiceoverUrl ?? ''),
+    bgmUrl: String(raw.bgmUrl ?? ''),
+    bgmVolume: toNumber(raw.bgmVolume, 0.3),
+    duckingEnabled: Boolean(raw.duckingEnabled),
+    duckingLevel: toNumber(raw.duckingLevel, -12),
+    bgmFadeOutSeconds: toNumber(raw.bgmFadeOutSeconds, 1),
+    normalizeAudio: raw.normalizeAudio === undefined ? true : Boolean(raw.normalizeAudio),
+    thumbnailEnabled: Boolean(raw.thumbnailEnabled),
+    thumbnailTime: toNumber(raw.thumbnailTime, 0.5),
+    progressWebhookUrl: String(raw.progressWebhookUrl ?? ''),
+    previewMode: Boolean(raw.previewMode),
+    minDuration: toNumber(raw.minDuration, 3),
+    maxDuration: toNumber(raw.maxDuration, 60),
+    retryCount: toNumber(raw.retryCount, 0),
+    retryDelay: toNumber(raw.retryDelay, 1000),
+    logLevel: raw.logLevel as VideoMakerOptions['logLevel'],
+    cleanupTempFiles: Boolean(raw.cleanupTempFiles),
+  };
+}
+
+async function downloadToFile(
+  url: string,
+  filePath: string,
+  expected: 'image' | 'audio',
+  locale: SupportedLocale,
+  retry: { count: number; delay: number }
+): Promise<void> {
+  await withRetry(
+    async () => {
+      const response = await axios.get(url, { responseType: 'arraybuffer', timeout: 30000 });
+      assertMediaType(response, expected, locale);
+      fs.writeFileSync(filePath, Buffer.from(response.data));
+    },
+    {
+      retries: retry.count,
+      delayMs: retry.delay,
+      shouldRetry: isTransientError,
+    }
+  );
+}
+
+async function renderVideo(
+  ctx: IExecuteFunctions,
+  itemIndex: number,
+  options: VideoMakerOptions,
+  items: INodeExecutionData[],
+  locale: SupportedLocale
+): Promise<INodeExecutionData> {
+  const tempFiles: string[] = [];
+  let tmpDir = '';
+  const jobId = `video_${Date.now()}_${itemIndex}`;
+  const webhook = options.progressWebhookUrl
+    ? new ProgressWebhook({ url: options.progressWebhookUrl, jobId })
+    : undefined;
+
+  try {
+    if (options.captionSrt) {
+      const cues = parseCaptions(options.captionSrt);
+      if (cues.length === 0) {
+        throw new Error(
+          t('videoMaker.errors.invalidCaptions', locale, { message: 'no subtitle cues found' })
+        );
+      }
+    }
+
+    tmpDir = (process.env.TMPDIR || '/tmp') + '/' + jobId;
+    fs.mkdirSync(tmpDir, { recursive: true });
+
+    const retry = { count: options.retryCount, delay: options.retryDelay };
+    const imageEntries: ImageItem[] =
+      options.imageItems && options.imageItems.length > 0
+        ? options.imageItems
+        : options.imagesSource === 'url'
+          ? options.imageUrls.map((url) => ({ url }))
+          : [];
+
+    const imagePaths: string[] = [];
+    const imageDurations: Array<number | undefined> = [];
+    const imageTexts: Array<string | undefined> = [];
+
+    if (options.imagesSource === 'binary' && imageEntries.length === 0) {
+      const binaryData = items[itemIndex].binary?.[options.imagesBinaryProperty];
+      if (!binaryData) {
+        throw new Error(
+          t('videoMaker.errors.binaryPropertyMissing', locale, {
+            property: options.imagesBinaryProperty,
+          })
+        );
+      }
+      if (!binaryData.mimeType || !IMAGE_MIME_TYPES.has(binaryData.mimeType)) {
+        throw new Error(
+          t('videoMaker.errors.invalidMimeType', locale, {
+            mimeType: binaryData.mimeType ?? 'unknown',
+          })
+        );
+      }
+      const ext = getFileExtension(binaryData.mimeType);
+      const filePath = path.join(tmpDir, `img_0.${ext}`);
+      fs.writeFileSync(filePath, binaryToBuffer(binaryData.data));
+      imagePaths.push(filePath);
+      tempFiles.push(filePath);
+    } else {
+      for (const entry of imageEntries) {
+        const filePath = path.join(tmpDir, `img_${imagePaths.length}.jpg`);
+        if (entry.binaryProperty) {
+          const binaryData = items[itemIndex].binary?.[entry.binaryProperty];
+          if (!binaryData) {
+            throw new Error(
+              t('videoMaker.errors.binaryPropertyMissing', locale, {
+                property: entry.binaryProperty,
+              })
+            );
+          }
+          fs.writeFileSync(filePath, binaryToBuffer(binaryData.data));
+        } else if (entry.url) {
+          const checked = validateImageUrl(entry.url, locale);
+          if (!checked.valid) throw new Error(checked.errors[0]);
+          await downloadToFile(entry.url, filePath, 'image', locale, retry);
+        } else {
+          continue;
+        }
+        imagePaths.push(filePath);
+        imageDurations.push(entry.duration);
+        imageTexts.push(entry.text);
+        tempFiles.push(filePath);
+      }
+    }
+
+    if (imagePaths.length === 0) {
+      throw new Error(t('videoMaker.errors.noImages', locale));
+    }
+    await webhook?.send(5, 'downloading');
+
+    let audioPath: string | undefined;
+    if (options.audioSource === 'binary') {
+      const binaryData = items[itemIndex].binary?.[options.audioBinaryProperty];
+      if (!binaryData) {
+        throw new Error(
+          t('videoMaker.errors.binaryPropertyMissing', locale, {
+            property: options.audioBinaryProperty,
+          })
+        );
+      }
+      if (!binaryData.mimeType || !AUDIO_MIME_TYPES.has(binaryData.mimeType)) {
+        throw new Error(
+          t('videoMaker.errors.invalidMimeType', locale, {
+            mimeType: binaryData.mimeType ?? 'unknown',
+          })
+        );
+      }
+      audioPath = path.join(tmpDir, 'audio.mp3');
+      fs.writeFileSync(audioPath, binaryToBuffer(binaryData.data));
+      tempFiles.push(audioPath);
+    } else if (options.audioSource === 'url' && options.audioUrl) {
+      audioPath = path.join(tmpDir, 'audio.mp3');
+      await downloadToFile(options.audioUrl, audioPath, 'audio', locale, retry);
+      tempFiles.push(audioPath);
+    }
+
+    let voiceoverPath: string | undefined;
+    if (options.voiceoverUrl) {
+      voiceoverPath = path.join(tmpDir, 'voiceover.mp3');
+      await downloadToFile(options.voiceoverUrl, voiceoverPath, 'audio', locale, retry);
+      tempFiles.push(voiceoverPath);
+    }
+
+    let bgmPath: string | undefined;
+    if (options.bgmUrl) {
+      bgmPath = path.join(tmpDir, 'bgm.mp3');
+      await downloadToFile(options.bgmUrl, bgmPath, 'audio', locale, retry);
+      tempFiles.push(bgmPath);
+    }
+
+    let watermarkPath: string | undefined;
+    if (options.watermarkEnabled) {
+      if (options.watermarkSource === 'binary') {
+        const binaryData = items[itemIndex].binary?.[options.watermarkBinaryProperty];
+        if (!binaryData) {
+          throw new Error(
+            t('videoMaker.errors.binaryPropertyMissing', locale, {
+              property: options.watermarkBinaryProperty,
+            })
+          );
+        }
+        watermarkPath = path.join(tmpDir, 'watermark.png');
+        fs.writeFileSync(watermarkPath, binaryToBuffer(binaryData.data));
+        tempFiles.push(watermarkPath);
+      } else if (options.watermarkUrl) {
+        watermarkPath = path.join(tmpDir, 'watermark.png');
+        await downloadToFile(options.watermarkUrl, watermarkPath, 'image', locale, retry);
+        tempFiles.push(watermarkPath);
+      }
+    }
+    await webhook?.send(15, 'downloading');
+
+    const baseResolution =
+      options.resolution === 'custom'
+        ? { width: options.customWidth || 1920, height: options.customHeight || 1080 }
+        : (RESOLUTION_PRESETS[options.resolution] ?? RESOLUTION_PRESETS['1080p']);
+    const resolution = options.previewMode
+      ? scalePreviewResolution(baseResolution)
+      : baseResolution;
+
+    const audioDuration = audioPath ? await probeDuration(audioPath) : 0;
+    const voiceoverDuration = voiceoverPath ? await probeDuration(voiceoverPath) : 0;
+    const bgmDuration = bgmPath ? await probeDuration(bgmPath) : undefined;
+    const primaryAudioDuration = voiceoverDuration > 0 ? voiceoverDuration : audioDuration;
+
+    const hasItemDurations = imageDurations.some((d) => d !== undefined && d > 0);
+    let totalDuration: number;
+    if (options.durationMode === 'custom') {
+      totalDuration = options.customDuration ?? options.defaultImageDuration;
+    } else if (options.durationMode === 'match-audio' && primaryAudioDuration > 0) {
+      totalDuration = primaryAudioDuration;
+    } else if (hasItemDurations) {
+      totalDuration = imageDurations.reduce(
+        (sum, d) => sum + (d && d > 0 ? d : options.defaultImageDuration),
+        0
+      );
+    } else {
+      totalDuration = options.defaultImageDuration * imagePaths.length;
+    }
+
+    const previewLimit = 5;
+    if (options.previewMode) totalDuration = Math.min(totalDuration, previewLimit);
+
+    const minDuration = options.minDuration ?? 3;
+    const maxDuration = options.maxDuration ?? 60;
+    if (!options.previewMode) {
+      const lengthCheck = validateVideoLength(totalDuration, {
+        min: minDuration,
+        max: maxDuration,
+      });
+      if (!lengthCheck.valid) {
+        const key =
+          lengthCheck.warning === 'too-short'
+            ? 'videoMaker.errors.durationTooShort'
+            : 'videoMaker.errors.durationTooLong';
+        throw new Error(
+          t(key, locale, {
+            duration: totalDuration.toFixed(2),
+            min: minDuration,
+            max: maxDuration,
+          })
+        );
+      }
+    }
+
+    const durationScale =
+      hasItemDurations && totalDuration > 0
+        ? totalDuration /
+          imageDurations.reduce(
+            (sum, d) => sum + (d && d > 0 ? d : options.defaultImageDuration),
+            0
+          )
+        : 1;
+    const durationPerImage = Math.max(0.1, totalDuration / imagePaths.length);
+
+    const mergedTexts: Array<{ index: number; text: string }> = [...(options.textPerImage ?? [])];
+    imageTexts.forEach((text, index) => {
+      if (text && !mergedTexts.some((entry) => entry.index === index)) {
+        mergedTexts.push({ index, text });
+      }
+    });
+    const hasImageTexts = imageTexts.some(Boolean);
+    const effectiveOptions: VideoMakerOptions = {
+      ...options,
+      textPerImage: mergedTexts,
+      textOverlayEnabled: options.textOverlayEnabled || hasImageTexts,
+      resolution: options.previewMode ? 'custom' : options.resolution,
+      customWidth: resolution.width,
+      customHeight: resolution.height,
+      quality: options.previewMode ? 'low' : options.quality,
+    };
+
+    const processedImages: ProcessedImage[] = imagePaths.map((imagePath, index) => ({
+      path: imagePath,
+      width: resolution.width,
+      height: resolution.height,
+      duration:
+        hasItemDurations && imageDurations[index] && imageDurations[index]! > 0
+          ? Math.max(0.1, imageDurations[index]! * durationScale)
+          : durationPerImage,
+      order: index,
+      kenBurnsEnabled: options.kenBurnsEnabled,
+      kenBurnsZoom: options.kenBurnsZoom,
+      kenBurnsDirection: options.kenBurnsDirection,
+    }));
+    const processedAudio = audioPath ? { path: audioPath, duration: audioDuration } : undefined;
+    const processedVoiceover = voiceoverPath
+      ? { path: voiceoverPath, duration: voiceoverDuration }
+      : undefined;
+    const processedBgm = bgmPath ? { path: bgmPath, duration: bgmDuration ?? 0 } : undefined;
+    const processedWatermark = watermarkPath
+      ? { path: watermarkPath, width: 1, height: 1, duration: 1, order: 0 }
+      : undefined;
+
+    const outputExt = options.outputFormat === 'webm' ? 'webm' : 'mp4';
+    const outputPath = path.join(tmpDir, `output.${outputExt}`);
+
+    const cmd = createFFmpegCommand({
+      images: processedImages,
+      audio: processedAudio,
+      options: effectiveOptions,
+      outputPath,
+      progressCallback: () => undefined,
+      watermark: processedWatermark,
+      voiceover: processedVoiceover,
+      bgm: processedBgm,
+      bgmDuration,
+      videoDuration: totalDuration,
+    });
+
+    if (options.logLevel !== 'none') {
+      console.log(t('videoMaker.logs.creatingVideo', locale));
+    }
+
+    await withRetry(
+      () =>
+        runFFmpeg(cmd, {
+          totalDuration,
+          onProgress: (percent) => {
+            void webhook?.send(percent, 'rendering');
+          },
+        }),
+      {
+        retries: options.retryCount,
+        delayMs: options.retryDelay,
+        shouldRetry: isTransientError,
+        onRetry: (error, attempt) => {
+          if (options.logLevel !== 'none') {
+            console.warn(
+              t('videoMaker.errors.ffmpegRetry', locale, {
+                attempt,
+                retries: options.retryCount,
+                message: error instanceof Error ? error.message : String(error),
+              })
+            );
+          }
+        },
+      }
+    );
+
+    if (!fs.existsSync(outputPath)) {
+      throw new Error(t('videoMaker.errors.noOutput', locale));
+    }
+
+    let thumbnailBuffer: Buffer | undefined;
+    if (options.thumbnailEnabled) {
+      const thumbnailPath = path.join(tmpDir, 'thumbnail.jpg');
+      await runFFmpeg(
+        createThumbnailCommand(
+          outputPath,
+          thumbnailPath,
+          options.thumbnailTime ?? 0.5,
+          ffmpegStatic || 'ffmpeg'
+        )
+      );
+      if (fs.existsSync(thumbnailPath)) {
+        thumbnailBuffer = fs.readFileSync(thumbnailPath);
+        tempFiles.push(thumbnailPath);
+      }
+    }
+
+    const fileBuffer = fs.readFileSync(outputPath);
+    const isWebm = options.outputFormat === 'webm';
+    const binary: Record<
+      string,
+      { data: string; mimeType: string; fileExtension: string; fileName: string }
+    > = {
+      data: {
+        data: fileBuffer.toString('base64'),
+        mimeType: isWebm ? 'video/webm' : 'video/mp4',
+        fileExtension: isWebm ? 'webm' : 'mp4',
+        fileName: `video_${Date.now()}.${isWebm ? 'webm' : 'mp4'}`,
+      },
+    };
+    if (thumbnailBuffer) {
+      binary.thumbnail = {
+        data: thumbnailBuffer.toString('base64'),
+        mimeType: 'image/jpeg',
+        fileExtension: 'jpg',
+        fileName: `thumbnail_${Date.now()}.jpg`,
+      };
+    }
+
+    await webhook?.send(100, 'completed');
+
+    return {
+      binary,
+      json: {
+        success: true,
+        format: options.outputFormat,
+        resolution: `${resolution.width}x${resolution.height}`,
+        duration: Number(totalDuration.toFixed(2)),
+        createdAt: new Date().toISOString(),
+      },
+    };
+  } catch (error) {
+    await webhook?.send(0, 'failed', error instanceof Error ? error.message : String(error));
+    if (tmpDir) {
+      try {
+        fs.rmSync(tmpDir, { recursive: true, force: true });
+      } catch {
+        // Best-effort cleanup; do not mask the original error.
+      }
+    }
+    // Throw so n8n marks the item/workflow as failed and retry logic applies.
+    throw error instanceof Error ? error : new Error(String(error));
+  } finally {
+    if (options.cleanupTempFiles && tmpDir) {
+      cleanup(tempFiles);
+    }
+  }
+}
+
+function runFFmpeg(
+  command: string,
+  options: {
+    totalDuration?: number;
+    onProgress?: (percent: number) => void;
+  } = {}
+): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const binary = ffmpegStatic || 'ffmpeg';
+    const resolved = command.startsWith('ffmpeg ')
+      ? command.replace(/^ffmpeg /, `"${binary}" `)
+      : command;
+    const proc = spawn(resolved, { shell: true });
+    let stderr = '';
+    let buffer = '';
+    proc.stderr?.on('data', (data: Buffer) => {
+      const chunk = data.toString();
+      stderr += chunk;
+      buffer += chunk;
+      const lines = buffer.split(/\r?\n|\r/);
+      buffer = lines.pop() ?? '';
+      for (const line of lines) {
+        const seconds = parseFfmpegTime(line);
+        if (seconds !== null && options.totalDuration) {
+          options.onProgress?.(parseFfmpegProgress(seconds, options.totalDuration));
+        }
+      }
+    });
+    proc.on('error', reject);
+    proc.on('close', (code) => {
+      if (code === 0) {
+        resolve(stderr);
+        return;
+      }
+      const tail = stderr.trim().split('\n').slice(-8).join(' ');
+      reject(
+        new Error(
+          t('videoMaker.errors.ffmpegFailed', getLocale(), {
+            message: tail || `ffmpeg exited with code ${code}`,
+          })
+        )
+      );
+    });
+  });
 }
 
 function probeDuration(filePath: string): Promise<number> {

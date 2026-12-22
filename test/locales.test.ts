@@ -45,8 +45,6 @@ describe('locale files', () => {
 
     const built = JSON.parse(fs.readFileSync(distFile, 'utf8'));
     expect(built.header.displayName).toBe(viNode.header.displayName);
-    expect(built.nodeView.imagesSource.displayName).toBe(
-      viNode.nodeView.imagesSource.displayName
-    );
+    expect(built.nodeView.imagesSource.displayName).toBe(viNode.nodeView.imagesSource.displayName);
   });
 });

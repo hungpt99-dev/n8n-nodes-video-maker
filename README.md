@@ -1,355 +1,334 @@
 # n8n-nodes-video-maker
 
-An n8n community node for creating video slideshows from images and audio using FFmpeg.
+An n8n community node that renders image slideshow videos with FFmpeg: Ken Burns
+motion, transitions, captions, watermark, text overlays, voiceover + BGM mixing
+with ducking, thumbnails and more.
 
-![Video Maker Node](nodes/VideoMaker/videomaker.svg)
+[![CI](https://github.com/hungpt99-dev/n8n-nodes-video-maker/actions/workflows/ci.yml/badge.svg)](https://github.com/hungpt99-dev/n8n-nodes-video-maker/actions/workflows/ci.yml)
+[![CodeQL](https://github.com/hungpt99-dev/n8n-nodes-video-maker/actions/workflows/codeql.yml/badge.svg)](https://github.com/hungpt99-dev/n8n-nodes-video-maker/actions/workflows/codeql.yml)
+[![npm version](https://img.shields.io/npm/v/n8n-nodes-video-maker.svg)](https://www.npmjs.com/package/n8n-nodes-video-maker)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![n8n](https://img.shields.io/badge/n8n-community%20node-EA4870)](https://n8n.io/)
+[![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178c6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
+
+## Contents
+
+- [Features](#features)
+- [Architecture](#architecture)
+- [Installation](#installation)
+- [Quick start](#quick-start)
+- [Node settings](#node-settings)
+- [Internationalization](#internationalization)
+- [Workflow templates](#workflow-templates)
+- [Transition effects](#transition-effects)
+- [Supported formats](#supported-formats)
+- [Troubleshooting](#troubleshooting)
+- [Development](#development)
+- [Contributing](#contributing)
+- [License](#license)
 
 ## Features
 
-- Create video slideshows from multiple images
-- Add background audio from file or URL
-- Multiple transition effects (Fade, Slide, Dissolve, Zoom)
-- Ken Burns effect for dynamic still images
-- Watermark support with position and opacity control
-- Text overlay with font styling and animations
-- Multiple output formats (MP4 H.264, MP4 H.265, WebM)
-- Resolution presets (1080p, 720p, 480p, Vertical 9:16, Square 1:1)
-- Custom resolution support
-- Automatic FFmpeg installation
-- Progress reporting during video creation
-- Full i18n with English and Vietnamese locale files
+**Rendering**
 
-## i18n and localization
+- Video slideshows from multiple images (binary or URL) with optional audio
+- 15 transition types (fade, slides, dissolve, zooms, wipes, rotations) with
+  configurable duration
+- Ken Burns effect (zoom in/out, pan in 4 directions) per image
+- Per-image entries (`imageItems`) with individual duration and caption text
+- Resolution presets (480p, 720p, 1080p, vertical 9:16, square 1:1) or custom
+- Output as MP4 (H.264 / H.265) or WebM, with quality presets
 
-All user-facing text is externalized. The canonical locale files are:
+**Audio**
 
-- `locales/en.json` — English (default)
-- `locales/vi.json` — Vietnamese
+- Voiceover + background music in the same render (`voiceoverUrl`, `bgmUrl`)
+- Automatic BGM ducking while the voiceover plays (`duckingLevel` in dB)
+- BGM looping when shorter than the video, fade-out when longer
+- Loudness normalization to -14 LUFS (`normalizeAudio`, on by default)
 
-The node source references keys (`t('videoMaker.parameters.imagesSource.displayName')`) and resolves them at runtime, so the compiled description contains the English text (English is the fallback for every key). Error and log messages resolve in the n8n locale, falling back to English.
+**Polish**
 
-`npm run build` regenerates `nodes/VideoMaker/translations/{en,vi}/videoMaker.json` from the locale files and copies them to the path n8n loads for community packages:
+- Burned-in captions from SRT/VTT with a configurable caption style
+- Crop modes for vertical video: letterbox, center crop, subject-aware smart crop
+- JPEG thumbnail output on the `thumbnail` binary property
+- Duration validation for TikTok Shop limits (3s - 60s, configurable)
+- Progress webhook for live progress bars in a control-plane UI
+- Preview mode (fast 480p, 5s render) for quick QA
+- Batch mode: render several videos from one execution
+- Per-image download retries and FFmpeg retry on transient errors
+- Full i18n (English + Vietnamese), no hardcoded UI strings
+
+## Architecture
 
 ```
-dist/translations/<locale>/nodes/videoMaker.json
+                 ┌──────────────────────────────┐
+                 │  n8n (data plane)            │
+  webhook /      │                              │
+  schedule ─────▶│  Trigger → HTTP/Sheets/...   │
+                 │            │                 │
+                 │            ▼                 │
+                 │   ┌──────────────────────┐   │
+                 │   │ Video Maker node     │   │  FFmpeg
+                 │   │  images + audio      │──▶│────────▶ MP4 / WebM
+                 │   │  → slideshow video   │   │          + thumbnail
+                 │   └──────────────────────┘   │
+                 │            │                 │
+                 │            ▼                 │
+                 │   Storage (Drive, S3, ...)   │
+                 └──────────────────────────────┘
+                              ▲
+                              │ progress webhook / status
+                 ┌────────────┴─────────────────┐
+                 │ Admin control plane          │
+                 │ (Next.js apps in admin/,     │
+                 │  platform/)                  │
+                 └──────────────────────────────┘
 ```
 
-Those files use n8n's node translation schema (`header` + `nodeView`) and are generated — edit `locales/*.json`, never the translations directly.
-
-To use Vietnamese in the editor, set `N8N_DEFAULT_LOCALE=vi` (self-hosted) or select the interface language; node parameters, option names, and error messages render in Vietnamese.
-
-Verify everything (build + 29 tests) with:
-
-```bash
-npm run build:prod
-```
-
-## Workflow templates
-
-Importable n8n workflow templates are in `workflows/`:
-
-- `01-basic-url-slideshow.json` — URL images + URL audio, 1080p, fade transitions
-- `02-binary-images-audio.json` — binary images/audio, vertical 9:16, H.265
-- `03-ken-burns-watermark.json` — Ken Burns, dissolve, watermark, per-image text
-- `04-social-reel-9x16.json` — 9:16 social reel with typewriter text
-
-Import a template from the n8n workflow canvas (`Import from File`), update the example image/audio/logo URLs, and run it. The templates use the same parameter names as the node.
+The node is the renderer; n8n orchestrates; the admin apps (in `admin/` and
+`platform/`) are the control plane for projects, review and publishing.
 
 ## Installation
 
-### Option 1: Install from npm (recommended)
+### From npm (recommended)
+
+In your n8n instance (or its custom extensions folder):
 
 ```bash
-cd your-n8n-instance
 npm install n8n-nodes-video-maker
 ```
 
-### Option 2: Install from source
+Then restart n8n. The node appears as **Video Maker**.
+
+### From source
 
 ```bash
 git clone https://github.com/hungpt99-dev/n8n-nodes-video-maker.git
 cd n8n-nodes-video-maker
 npm install
 npm run build
-npm link
+npm link          # then `npm link n8n-nodes-video-maker` in your n8n install
 ```
 
-### Option 3: Manual installation
-
-Copy the `dist` folder contents to your n8n custom nodes directory:
+### Manual
 
 ```bash
+npm install && npm run build
 cp -r dist/* ~/.n8n/custom/
 ```
 
 ## Requirements
 
-- Node.js 18+
-- FFmpeg (will be auto-installed if not present)
+- Node.js 18+ (20 recommended)
 - n8n 1.0+
+- FFmpeg (bundled through `ffmpeg-static`; a system FFmpeg also works)
 
-## Usage
+## Quick start
 
-### Basic Workflow
+1. Add a trigger (Manual, Schedule, Webhook) and an HTTP Request node that fetches
+   your images and audio.
+2. Add the **Video Maker** node, pick the binary properties (or switch the image
+   source to URL and paste one URL per line).
+3. Configure resolution, transitions and optional features.
+4. Connect the output to a storage node (Google Drive, S3, Supabase Storage...).
 
-1. Add an HTTP Request node to fetch images
-2. Add the Video Maker node
-3. Configure the node settings
-4. Connect output to your desired destination
+Or import one of the ready-made templates from [`workflows/`](workflows) with
+**Import from File** in the n8n canvas.
 
-### Node Settings
+## Node settings
 
-#### Input Images
+### Input images
 
-- **Images Source**: Choose between Binary Data or URLs
-- **Binary Property**: Property name containing images (for binary mode)
-- **Image URLs**: One URL per line or JSON array (for URL mode)
+| Parameter             | Description                                              |
+| --------------------- | -------------------------------------------------------- |
+| `imagesSource`        | `binary` or `url`                                        |
+| `imagesBinaryProperty`| Binary property that holds the images                    |
+| `imageUrls`           | One URL per line or a JSON array                         |
+| `imageItems`          | JSON: `[{ "url", "duration", "text", "order" }]`         |
 
-#### Input Audio
+`imageItems` overrides `imageUrls` when provided and enables per-image durations
+and captions ("Top 5" style videos). Existing `imageUrls` workflows are treated
+as image items with the default duration.
 
-- **Audio Source**: Binary Data, URL, or None (silent video)
-- **Audio URL**: URL to audio file
+### Input audio
 
-#### Output Settings
-
-- **Output Format**: MP4 (H.264), MP4 (H.265/HEVC), or WebM
-- **Resolution**: Preset resolutions or custom size
-- **Quality**: Low, Medium, High, or Ultra
-- **FPS**: Frames per second (1-120)
-
-#### Slideshow Settings
-
-- **Duration Mode**: Match Audio Length, Sum of Images, or Custom
-- **Default Image Duration**: How long each image is displayed
-- **Default Transition**: Transition effect between images
-- **Transition Duration**: How long the transition lasts
-- **Ken Burns Effect**: Enable subtle pan and zoom
-
-#### Watermark (Optional)
-
-- **Enable Watermark**: Add logo to video
-- **Source**: Binary Data or URL
-- **Position**: 9-position placement
-- **Opacity**: 0.1 to 1.0
-- **Scale**: Watermark size as percentage
-
-#### Text Overlay (Optional)
-
-- **Enable Text Overlay**: Add text to video
-- **Text Content**: Text to display
-- **Font Size**: 8 to 200
-- **Font Color**: Color picker
-- **Position**: 9-position placement
-- **Animation**: Fade In, Fade Out, Slide In, or None
-
-#### Advanced Settings
-
-- **Retry Count**: Number of retry attempts on failure
-- **Retry Delay**: Milliseconds between retries
-- **Log Level**: None, Basic, or Detailed
-- **Cleanup Temp Files**: Remove temporary files after processing
-
-## Examples
-
-### Create Video from Images with Audio
-
-```json
-{
-  "nodes": [
-    {
-      "parameters": {
-        "imagesSource": "url",
-        "imageUrls": "https://example.com/image1.jpg\nhttps://example.com/image2.jpg\nhttps://example.com/image3.jpg",
-        "audioSource": "url",
-        "audioUrl": "https://example.com/music.mp3",
-        "outputFormat": "mp4-h264",
-        "resolution": "1080p",
-        "quality": "high",
-        "fps": 30,
-        "durationMode": "match-audio",
-        "defaultImageDuration": 3,
-        "defaultTransition": "fade",
-        "transitionDuration": 0.5,
-        "kenBurnsEnabled": false,
-        "watermarkEnabled": false,
-        "textOverlayEnabled": false,
-        "cleanupTempFiles": true
-      },
-      "name": "Get Images",
-      "type": "n8n-nodes-video-maker",
-      "typeVersion": 1,
-      "position": [250, 300]
-    },
-    {
-      "parameters": {
-        "audioUrl": "https://example.com/music.mp3"
-      },
-      "name": "Create Video",
-      "type": "n8n-nodes-video-maker",
-      "typeVersion": 1,
-      "position": [450, 300]
-    },
-    {
-      "parameters": {},
-      "name": "Save to Dropbox",
-      "type": "n8n-nodes.dropbox",
-      "typeVersion": 1,
-      "position": [650, 300]
-    }
-  ]
-}
-```
-
-### Create Vertical Video for Social Media
-
-```json
-{
-  "nodes": [
-    {
-      "parameters": {
-        "imagesSource": "url",
-        "imageUrls": "https://example.com/photo1.jpg",
-        "audioSource": "none",
-        "audioUrl": "",
-        "outputFormat": "mp4-h264",
-        "resolution": "vertical-9-16",
-        "quality": "high",
-        "fps": 30,
-        "durationMode": "match-audio",
-        "defaultImageDuration": 3,
-        "defaultTransition": "fade",
-        "transitionDuration": 0.5,
-        "kenBurnsEnabled": true,
-        "kenBurnsZoom": 1.3,
-        "kenBurnsDirection": "zoom-in",
-        "watermarkEnabled": false,
-        "textOverlayEnabled": true,
-        "textContent": "Check out our new product!",
-        "fontSize": 60,
-        "cleanupTempFiles": true
-      },
-      "name": "Get Photo",
-      "type": "n8n-nodes-video-maker",
-      "typeVersion": 1,
-      "position": [250, 300]
-    },
-    {
-      "parameters": {
-        "resolution": "vertical-9-16",
-        "outputFormat": "mp4-h264",
-        "kenBurnsEnabled": true,
-        "kenBurnsZoom": 1.3,
-        "textOverlayEnabled": true,
-        "textContent": "Check out our new product!",
-        "fontSize": 60
-      },
-      "name": "Create Reel",
-      "type": "n8n-nodes-video-maker",
-      "typeVersion": 1,
-      "position": [450, 300]
-    }
-  ]
-}
-```
-
-## Transition Effects
-
-| Effect | Description |
-|--------|-------------|
-| None | No transition, hard cut |
-| Fade | Crossfade between images |
-| Slide Left | New image slides in from right |
-| Slide Right | New image slides in from left |
-| Dissolve | Smooth dissolve transition |
-| Zoom In | Zoom into new image |
-| Zoom Out | Zoom out from old image |
-
-## Supported Formats
-
-### Input
-- **Images**: JPEG, PNG, WebP, GIF, BMP
-- **Audio**: MP3, WAV, AAC, OGG, M4A
+| Parameter             | Description                                              |
+| --------------------- | -------------------------------------------------------- |
+| `audioSource`         | `binary`, `url` or `none` (silent video)                 |
+| `audioUrl`            | Main audio track URL                                     |
+| `voiceoverUrl`        | Optional voiceover track                                 |
+| `bgmUrl`              | Optional background music track                          |
+| `bgmVolume`           | BGM volume, 0.0 - 1.0 (default 0.3)                       |
+| `duckingEnabled`      | Duck the BGM while the voiceover plays (default true)     |
+| `duckingLevel`        | Ducking reduction in dB (default -12)                     |
+| `bgmFadeOutSeconds`   | BGM fade-out at the end (default 1s)                      |
+| `normalizeAudio`      | Normalize to -14 LUFS (default true)                      |
 
 ### Output
-- **Video**: MP4 (H.264/H.265), WebM
+
+| Parameter      | Description                                                     |
+| -------------- | --------------------------------------------------------------- |
+| `outputFormat` | `mp4-h264`, `mp4-h265` or `webm`                                 |
+| `resolution`   | `480p`, `720p`, `1080p`, `vertical-9-16`, `square-1-1`, `custom` |
+| `quality`      | `low`, `medium`, `high`, `ultra`                                 |
+| `fps`          | 1 - 120                                                         |
+| `cropMode`     | `none`, `pad`, `crop-center`, `crop-smart`                       |
+| `thumbnailEnabled` / `thumbnailTime` | Emit a JPEG thumbnail at a timestamp     |
+| `previewMode`  | Fast 480p, low quality, 5 second preview                         |
+
+The node returns the video on the `data` binary property and, when enabled, the
+cover image on `thumbnail`, plus a JSON summary (`success`, `format`,
+`resolution`, `duration`, `createdAt`).
+
+### Slideshow
+
+| Parameter                | Description                                          |
+| ------------------------ | ---------------------------------------------------- |
+| `durationMode`           | `match-audio`, `per-image-total` or `custom`          |
+| `customDuration`         | Total duration when `durationMode` is `custom`        |
+| `defaultImageDuration`   | Seconds per image by default                         |
+| `defaultTransition`      | Transition between images                           |
+| `transitionDuration`     | Transition length in seconds                        |
+| `kenBurnsEnabled`        | Subtle pan/zoom motion                              |
+| `kenBurnsZoom`           | Zoom factor 1.0 - 3.0                                |
+| `kenBurnsDirection`      | `zoom-in`, `zoom-out`, `pan-left/right/up/down`       |
+| `minDuration`/`maxDuration` | Reject clips outside these limits (3s / 60s)       |
+
+### Captions
+
+| Parameter      | Description                                                   |
+| -------------- | ------------------------------------------------------------- |
+| `captions`     | SRT or VTT content, burned into the video                      |
+| `captionStyle` | JSON: `{ "fontName", "fontSize", "fontColor", "highlightColor", "position", "margin" }` |
+
+### Watermark and text overlay
+
+- Watermark: binary or URL source, 9 positions, opacity, scale (%), margin.
+- Text overlay: global text or per-image text, font name/size/color/path,
+  9 positions or custom X/Y, animation (`fade-in`, `fade-out`, `slide-in`,
+  `typewriter`) with duration.
+
+### Advanced
+
+| Parameter          | Description                                        |
+| ------------------ | -------------------------------------------------- |
+| `jobs`             | JSON array of job objects for batch rendering      |
+| `progressWebhookUrl` | Receives JSON progress updates while rendering   |
+| `retryCount`       | Retries for downloads and FFmpeg (0 - 10)           |
+| `retryDelay`       | Delay between retries in ms                         |
+| `logLevel`         | `none`, `basic` or `detailed`                       |
+| `cleanupTempFiles` | Remove temporary files after rendering             |
+
+## Internationalization
+
+All user-facing text is externalized:
+
+- `locales/en.json` - English (default and fallback)
+- `locales/vi.json` - Vietnamese
+
+The node source uses keys (`t('videoMaker.parameters.imagesSource.displayName')`)
+resolved at runtime; errors and logs resolve in the n8n locale. `npm run build`
+regenerates `nodes/VideoMaker/translations/{en,vi}/videoMaker.json` and copies
+them to `dist/translations/<locale>/nodes/videoMaker.json`, where n8n loads them.
+
+Set `N8N_DEFAULT_LOCALE=vi` (self-hosted) or pick Vietnamese in the UI to see
+translated parameters, option names and errors.
+
+Adding a locale: copy `locales/en.json` to `locales/<code>.json`, translate,
+register it in `lib/i18n.ts` - see [CONTRIBUTING.md](CONTRIBUTING.md).
+
+`npm run check:i18n` fails CI when locales drift; `npm run check:strings` fails
+when a hardcoded user-facing string appears in `nodes/`.
+
+The Next.js control-plane apps are i18n-ready too: `platform/lib/i18n/` and
+`admin/lib/i18n/` hold flat `en`/`vi` dictionaries resolved from the
+`vm_locale` cookie or `Accept-Language`. `npm run check:admin-i18n` keeps them
+in sync.
+
+## Workflow templates
+
+Importable templates live in [`workflows/`](workflows):
+
+| Template | Use case |
+| -------- | -------- |
+| `01-basic-url-slideshow.json` | URL images + URL audio, 1080p, fade transitions |
+| `02-binary-images-audio.json` | Binary images/audio, vertical 9:16, H.265 |
+| `03-ken-burns-watermark.json` | Ken Burns, dissolve, watermark, per-image text |
+| `04-social-reel-9x16.json` | 9:16 social reel with typewriter text |
+| `05-captions-thumbnail-progress.json` | Burned-in captions, thumbnail and progress webhook |
+| `06-voiceover-bgm-ducking.json` | Voiceover over ducked background music |
+| `07-batch-jobs.json` | Batch rendering with per-job overrides |
+
+Import a template from the n8n canvas (**Import from File**), replace the example
+image/audio/logo URLs, and run it. Templates use the same parameter names as the
+node and never contain real keys.
+
+## Transition effects
+
+| Effect      | Description                       |
+| ----------- | --------------------------------- |
+| `none`      | Hard cut                          |
+| `fade`      | Crossfade                         |
+| `slide-left`/`slide-right`/`slide-up`/`slide-down` | Directional slide |
+| `dissolve`  | Smooth dissolve                   |
+| `zoom-in`/`zoom-out` | Zoom into/out of the next image |
+| `wipe-left`/`wipe-right`/`wipe-up`/`wipe-down` | Directional wipe |
+| `rotate-clockwise`/`rotate-counterclockwise` | Rotation |
+
+## Supported formats
+
+- Images in: JPEG, PNG, WebP, GIF, BMP, TIFF
+- Audio in: MP3, WAV, AAC, OGG, M4A
+- Video out: MP4 (H.264/H.265), WebM
 
 ## Troubleshooting
 
-### FFmpeg not found
+**FFmpeg not found.** The node installs it automatically. Otherwise:
+`brew install ffmpeg` (macOS), `apt-get install ffmpeg` (Debian/Ubuntu),
+`choco install ffmpeg` (Windows).
 
-The node will attempt to auto-install FFmpeg. If this fails:
+**Render fails.** Set `logLevel` to `detailed`. Common causes: invalid URLs,
+corrupted input files, missing audio, insufficient disk space. Errors include the
+FFmpeg stderr tail.
 
-**macOS:**
-```bash
-brew install ffmpeg
-```
+**Duration rejected.** Renders shorter than 3s or longer than 60s fail by
+default; adjust `minDuration` / `maxDuration`.
 
-**Linux (Debian/Ubuntu):**
-```bash
-apt-get install ffmpeg
-```
-
-**Windows:**
-```bash
-choco install ffmpeg
-```
-
-### Memory issues with large videos
-
-Reduce quality settings or use lower resolution for large projects.
-
-### Video creation fails
-
-Check the log level is set to "Detailed" for more information. Common issues:
-- Invalid image/audio URLs
-- Corrupted input files
-- Insufficient disk space
+**Memory issues on long videos.** Lower the resolution or quality, or use
+`previewMode` while tuning.
 
 ## Development
 
 ```bash
-# Install dependencies
 npm install
-
-# Build the project
-npm run build
-
-# Run tests
-npm test
-
-# Watch mode for development
-npm run dev
-
-# Lint code
+npm test              # Jest suite (unit + integration + E2E when FFmpeg exists)
+npm run test:coverage
 npm run lint
+npm run check:strings
+npm run check:i18n
+npm run build         # generate translations, compile, package
 ```
+
+Tests cover caption parsing, crop filters, audio mixing/ducking, retry logic,
+input parsing, validation, progress reporting, command assembly and the node's
+`execute()` flow, plus a real FFmpeg render test on generated fixtures (skipped
+when FFmpeg is unavailable).
 
 ## Contributing
 
-1. Fork the repository
-2. Create a feature branch
-3. Make your changes
-4. Run tests and linting
-5. Submit a pull request
+Contributions are welcome. Please read [CONTRIBUTING.md](CONTRIBUTING.md) and
+[CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) first. For security issues, follow
+[SECURITY.md](SECURITY.md) instead of opening a public issue.
+
+## Changelog
+
+See [CHANGELOG.md](CHANGELOG.md) and [UPGRADE.md](UPGRADE.md) for migration notes.
 
 ## License
 
-MIT License - see LICENSE file for details.
+MIT - see [LICENSE](LICENSE).
 
 ## Support
 
 - GitHub Issues: https://github.com/hungpt99-dev/n8n-nodes-video-maker/issues
 - n8n Community Forum: https://community.n8n.io/
-
-## Changelog
-
-### v1.0.0
-
-- Initial release
-- Basic slideshow creation
-- Audio support
-- Multiple transitions
-- Ken Burns effect
-- Watermark support
-- Text overlay
-- Progress reporting

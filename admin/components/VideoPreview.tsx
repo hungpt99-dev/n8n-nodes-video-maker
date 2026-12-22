@@ -5,7 +5,7 @@ import type { TaskRecord } from '@/lib/types';
 import { affiliateLinks, buildDescription } from '@/lib/description';
 import {
   copyText,
-  formatViDate,
+  formatDate,
   shortId,
 } from '@/lib/utils';
 import {
@@ -204,7 +204,7 @@ export default function VideoPreview({
               <dt>Audio</dt>
               <dd className="text-right">{task.options.audioUrl ? 'Có' : 'Không'}</dd>
               <dt>Tạo lúc</dt>
-              <dd className="text-right">{formatViDate(task.createdAt)}</dd>
+              <dd className="text-right">{formatDate(task.createdAt)}</dd>
             </dl>
             {task.n8nTaskId ? (
               <p className="mt-2 truncate font-mono text-[11px] text-slate-400">
@@ -293,7 +293,7 @@ export default function VideoPreview({
 
         {task.publish ? (
           <p className="text-xs text-slate-500">
-            Publish lần trước: {task.publish.status} · {formatViDate(task.publish.at)}
+            Publish lần trước: {task.publish.status} · {formatDate(task.publish.at)}
           </p>
         ) : null}
 

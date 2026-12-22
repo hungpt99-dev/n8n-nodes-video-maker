@@ -4,12 +4,13 @@ import type { TaskRecord } from '@/lib/types';
 import {
   cn,
   downloadUrl,
-  formatViDate,
+  formatDate,
   isTerminal,
   shortId,
   statusClasses,
   statusLabel,
 } from '@/lib/utils';
+import { getTranslator } from '@/lib/i18n';
 import { Button, Badge, CardTitle, EmptyState, Spinner } from './ui';
 
 export default function TaskList({
@@ -19,6 +20,8 @@ export default function TaskList({
   onRefresh,
   refreshing,
   onNotify,
+  locale,
+  intlLocale,
 }: {
   tasks: TaskRecord[];
   selectedId: string | null;
@@ -26,27 +29,29 @@ export default function TaskList({
   onRefresh: () => void;
   refreshing: boolean;
   onNotify: (message: string, type?: 'success' | 'error' | 'info') => void;
+  locale?: string;
+  intlLocale?: string;
 }) {
-  const done = tasks.filter((t) => t.status === 'done').length;
-  const failed = tasks.filter((t) => t.status === 'failed').length;
+  const t = getTranslator(locale);
+  const dateLocale = intlLocale ?? locale ?? 'en';
+  const done = tasks.filter((task) => task.status === 'done').length;
+  const failed = tasks.filter((task) => task.status === 'failed').length;
 
   return (
     <section className="rounded-xl bg-white p-4 shadow-sm ring-1 ring-slate-200 sm:p-5">
       <CardTitle
-        description={`${tasks.length} task gần nhất · ${done} xong · ${failed} lỗi`}
+        description={t('tasks.subtitle', { total: tasks.length, done, failed })}
         action={
           <Button variant="secondary" size="sm" onClick={onRefresh} disabled={refreshing}>
-            {refreshing ? <Spinner /> : 'Làm mới'}
+            {refreshing ? <Spinner /> : t('tasks.refresh')}
           </Button>
         }
       >
-        Tác vụ
+        {t('tasks.title')}
       </CardTitle>
 
       {tasks.length === 0 ? (
-        <EmptyState title="Chưa có tác vụ nào">
-          Tạo video đầu tiên bằng form ở khung bên trái.
-        </EmptyState>
+        <EmptyState title={t('tasks.emptyTitle')}>{t('tasks.emptyBody')}</EmptyState>
       ) : (
         <>
           {/* Desktop table */}
@@ -54,98 +59,98 @@ export default function TaskList({
             <table className="min-w-full text-sm">
               <thead>
                 <tr className="border-b border-slate-200 text-left text-xs uppercase tracking-wide text-slate-500">
-                  <th className="px-2 py-2 font-medium">Task</th>
-                  <th className="px-2 py-2 font-medium">Thời gian</th>
-                  <th className="px-2 py-2 font-medium">Nội dung</th>
-                  <th className="px-2 py-2 font-medium">Trạng thái</th>
-                  <th className="px-2 py-2 font-medium">Hành động</th>
+                  <th className="px-2 py-2 font-medium">{t('tasks.colTask')}</th>
+                  <th className="px-2 py-2 font-medium">{t('tasks.colTime')}</th>
+                  <th className="px-2 py-2 font-medium">{t('tasks.colContent')}</th>
+                  <th className="px-2 py-2 font-medium">{t('tasks.colStatus')}</th>
+                  <th className="px-2 py-2 font-medium">{t('tasks.colActions')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {tasks.map((t) => (
+                {tasks.map((task) => (
                   <tr
-                    key={t.id}
+                    key={task.id}
                     className={cn(
                       'align-top',
-                      t.id === selectedId ? 'bg-brand-50/70' : '',
+                      task.id === selectedId ? 'bg-brand-50/70' : '',
                     )}
                   >
                     <td className="px-2 py-3">
                       <button
                         type="button"
-                        onClick={() => onSelect(t.id)}
+                        onClick={() => onSelect(task.id)}
                         className="font-mono text-xs font-medium text-brand-700 hover:underline"
-                        title={t.id}
+                        title={task.id}
                       >
-                        {shortId(t.id, 10)}
+                        {shortId(task.id, 10)}
                       </button>
                       <p className="mt-0.5 text-[11px] text-slate-400">
-                        {t.products.length} sản phẩm
+                        {t('tasks.products', { count: task.products.length })}
                       </p>
                     </td>
                     <td className="px-2 py-3 text-xs text-slate-600">
-                      {formatViDate(t.createdAt)}
+                      {formatDate(task.createdAt, dateLocale)}
                     </td>
                     <td className="px-2 py-3 text-xs text-slate-600">
                       <p className="max-w-[220px] truncate">
-                        {t.options.aspectRatio} · {t.options.defaultImageDuration}s/ảnh
+                        {task.options.aspectRatio} · {t('tasks.perImage', { seconds: task.options.defaultImageDuration })}
                       </p>
-                      {t.topic ? (
-                        <p className="mt-0.5 max-w-[220px] truncate text-slate-400">{t.topic}</p>
+                      {task.topic ? (
+                        <p className="mt-0.5 max-w-[220px] truncate text-slate-400">{task.topic}</p>
                       ) : null}
                     </td>
                     <td className="px-2 py-3">
                       <div className="flex flex-col items-start gap-1">
-                        <Badge className={statusClasses(t.status)}>
-                          {t.status === 'rendering' ? <Spinner className="h-3 w-3" /> : null}
-                          {statusLabel(t.status)}
+                        <Badge className={statusClasses(task.status)}>
+                          {task.status === 'rendering' ? <Spinner className="h-3 w-3" /> : null}
+                          {statusLabel(task.status, t)}
                         </Badge>
-                        {!isTerminal(t.status) && t.n8nReachable === false ? (
+                        {!isTerminal(task.status) && task.n8nReachable === false ? (
                           <span className="text-[11px] text-amber-700">
-                            n8n chưa phản hồi (lưu trữ)
+                            {t('tasks.n8nUnreachable')}
                           </span>
                         ) : null}
-                        {t.status === 'failed' && t.error ? (
+                        {task.status === 'failed' && task.error ? (
                           <span
                             className="max-w-[220px] text-[11px] text-rose-700"
-                            title={t.error}
+                            title={task.error}
                           >
-                            {t.error.length > 90 ? `${t.error.slice(0, 90)}…` : t.error}
+                            {task.error.length > 90 ? `${task.error.slice(0, 90)}…` : task.error}
                           </span>
                         ) : null}
                       </div>
                     </td>
                     <td className="px-2 py-3">
                       <div className="flex flex-wrap items-center gap-1">
-                        <Button variant="secondary" size="sm" onClick={() => onSelect(t.id)}>
-                          Xem
+                        <Button variant="secondary" size="sm" onClick={() => onSelect(task.id)}>
+                          {t('tasks.view')}
                         </Button>
-                        {t.videoUrl ? (
+                        {task.videoUrl ? (
                           <>
                             <Button
                               variant="ghost"
                               size="sm"
                               onClick={() =>
                                 downloadUrl(
-                                  `/api/task/${t.id}/video`,
-                                  `video-${t.id.slice(0, 8)}.mp4`,
+                                  `/api/task/${task.id}/video`,
+                                  `video-${task.id.slice(0, 8)}.mp4`,
                                 )
                               }
-                              title="Tải video xuống"
+                              title={t('tasks.download')}
                             >
-                              Tải
+                              {t('tasks.download')}
                             </Button>
                             <Button
                               variant="ghost"
                               size="sm"
                               onClick={() => {
-                                void navigator.clipboard.writeText(t.videoUrl!).then(() =>
-                                  onNotify('Đã sao chép link video.', 'success'),
+                                void navigator.clipboard.writeText(task.videoUrl!).then(() =>
+                                  onNotify(t('tasks.copyLink'), 'success'),
                                 );
                               }}
-                              title="Sao chép link video"
+                              title={t('tasks.copy')}
                             >
-                              Copy
+                              {t('tasks.copy')}
                             </Button>
                           </>
                         ) : null}
@@ -159,74 +164,74 @@ export default function TaskList({
 
           {/* Mobile cards */}
           <div className="space-y-3 md:hidden">
-            {tasks.map((t) => (
+            {tasks.map((task) => (
               <div
-                key={t.id}
+                key={task.id}
                 className={cn(
                   'rounded-lg p-3 ring-1 ring-slate-200',
-                  t.id === selectedId ? 'bg-brand-50/70 ring-brand-200' : '',
+                  task.id === selectedId ? 'bg-brand-50/70 ring-brand-200' : '',
                 )}
               >
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
                     <button
                       type="button"
-                      onClick={() => onSelect(t.id)}
+                      onClick={() => onSelect(task.id)}
                       className="font-mono text-xs font-medium text-brand-700 hover:underline"
-                      title={t.id}
+                      title={task.id}
                     >
-                      {shortId(t.id, 10)}
+                      {shortId(task.id, 10)}
                     </button>
                     <p className="mt-0.5 text-[11px] text-slate-500">
-                      {t.products.length} sản phẩm · {t.options.aspectRatio} ·{' '}
-                      {formatViDate(t.createdAt)}
+                      {t('tasks.products', { count: task.products.length })} · {task.options.aspectRatio} ·{' '}
+                      {formatDate(task.createdAt, dateLocale)}
                     </p>
                   </div>
-                  <Badge className={statusClasses(t.status)}>{statusLabel(t.status)}</Badge>
+                  <Badge className={statusClasses(task.status)}>{statusLabel(task.status, t)}</Badge>
                 </div>
 
-                {t.topic ? (
-                  <p className="mt-1 line-clamp-2 text-xs text-slate-600">{t.topic}</p>
+                {task.topic ? (
+                  <p className="mt-1 line-clamp-2 text-xs text-slate-600">{task.topic}</p>
                 ) : null}
 
-                {t.status === 'failed' && t.error ? (
-                  <p className="mt-1 break-words text-[11px] text-rose-700">{t.error}</p>
+                {task.status === 'failed' && task.error ? (
+                  <p className="mt-1 break-words text-[11px] text-rose-700">{task.error}</p>
                 ) : null}
 
-                {!isTerminal(t.status) && t.n8nReachable === false ? (
+                {!isTerminal(task.status) && task.n8nReachable === false ? (
                   <p className="mt-1 text-[11px] text-amber-700">
-                    n8n chưa phản hồi — đang dùng trạng thái lưu trữ.
+                    {t('tasks.n8nUnreachableMobile')}
                   </p>
                 ) : null}
 
                 <div className="mt-2 flex flex-wrap gap-1">
-                  <Button size="sm" variant="secondary" onClick={() => onSelect(t.id)}>
-                    Xem / chi tiết
+                  <Button size="sm" variant="secondary" onClick={() => onSelect(task.id)}>
+                    {t('tasks.viewDetail')}
                   </Button>
-                  {t.videoUrl ? (
+                  {task.videoUrl ? (
                     <>
                       <Button
                         size="sm"
                         variant="ghost"
                         onClick={() =>
                           downloadUrl(
-                            `/api/task/${t.id}/video`,
-                            `video-${t.id.slice(0, 8)}.mp4`,
+                            `/api/task/${task.id}/video`,
+                            `video-${task.id.slice(0, 8)}.mp4`,
                           )
                         }
                       >
-                        Tải xuống
+                        {t('tasks.download')}
                       </Button>
                       <Button
                         size="sm"
                         variant="ghost"
                         onClick={() =>
-                          void navigator.clipboard.writeText(t.videoUrl!).then(() =>
-                            onNotify('Đã sao chép link video.', 'success'),
+                          void navigator.clipboard.writeText(task.videoUrl!).then(() =>
+                            onNotify(t('tasks.copyLink'), 'success'),
                           )
                         }
                       >
-                        Copy link
+                        {t('tasks.copy')}
                       </Button>
                     </>
                   ) : null}
@@ -238,7 +243,7 @@ export default function TaskList({
       )}
 
       <p className="mt-3 text-[11px] text-slate-400">
-        Tự động kiểm tra trạng thái mỗi 3 giây với các task chưa xong.
+        {t('tasks.polling')}
       </p>
 
     </section>

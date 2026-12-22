@@ -7,10 +7,10 @@ export function shortId(id: string, max = 8): string {
   return id.length <= max ? id : `${id.slice(0, max)}…`;
 }
 
-export function formatViDate(iso: string | Date): string {
+export function formatDate(iso: string | Date, locale = 'en'): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return '—';
-  return new Intl.DateTimeFormat('vi-VN', {
+  return new Intl.DateTimeFormat(locale, {
     day: '2-digit',
     month: '2-digit',
     year: 'numeric',
@@ -19,10 +19,10 @@ export function formatViDate(iso: string | Date): string {
   }).format(d);
 }
 
-export function formatViTime(iso: string | Date): string {
+export function formatDateTime(iso: string | Date, locale = 'en'): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return '—';
-  return new Intl.DateTimeFormat('vi-VN', {
+  return new Intl.DateTimeFormat(locale, {
     day: '2-digit',
     month: '2-digit',
     year: 'numeric',
@@ -41,19 +41,13 @@ export function isValidHttpUrl(value: string): boolean {
   }
 }
 
-export function statusLabel(status: string): string {
-  switch (status) {
-    case 'queued':
-      return 'Trong hàng đợi';
-    case 'rendering':
-      return 'Đang tạo video';
-    case 'done':
-      return 'Hoàn thành';
-    case 'failed':
-      return 'Thất bại';
-    default:
-      return status;
-  }
+export function statusLabel(
+  status: string,
+  t: (key: string) => string = (key) => key,
+): string {
+  const key = `status.${status}`;
+  const label = t(key);
+  return label === key ? status : label;
 }
 
 export function statusClasses(status: string): string {

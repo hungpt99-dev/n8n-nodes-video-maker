@@ -437,6 +437,99 @@
     "cleanupTempFiles": {
       "displayName": "Cleanup Temp Files",
       "description": "Remove temporary files and folders after processing."
+    },
+    "imageItems": {
+      "displayName": "Image Items",
+      "description": "Per-image entries as JSON: [{ \"url\": \"...\", \"duration\": 3, \"text\": \"Caption\", \"order\": 0 }]. Overrides Image URLs when provided.",
+      "placeholder": "[{\"url\":\"https://example.com/1.jpg\",\"duration\":3,\"text\":\"Product 1\"}]"
+    },
+    "cropMode": {
+      "displayName": "Crop Mode",
+      "description": "How images are fitted to the output resolution. Smart crop centers on the subject region and falls back to center crop.",
+      "options": {
+        "none": {
+          "displayName": "None (stretch fit)"
+        },
+        "pad": {
+          "displayName": "Pad (letterbox)"
+        },
+        "crop-center": {
+          "displayName": "Crop Center"
+        },
+        "crop-smart": {
+          "displayName": "Crop Smart (subject-aware)"
+        }
+      }
+    },
+    "captions": {
+      "displayName": "Captions (SRT/VTT)",
+      "description": "Subtitle content in SRT or VTT format, burned into the video and synced to audio. Leave empty to disable.",
+      "placeholder": "1\n00:00:00,000 --> 00:00:02,000\nHello world"
+    },
+    "captionStyle": {
+      "displayName": "Caption Style",
+      "description": "Font, size, colors and position for burned-in captions, as a JSON object.",
+      "placeholder": "{\"fontSize\":42,\"fontColor\":\"#FFFFFF\",\"highlightColor\":\"#FFD400\",\"position\":\"bottom\"}"
+    },
+    "voiceoverUrl": {
+      "displayName": "Voiceover URL",
+      "description": "Optional voiceover audio URL. Mixed with BGM when both are set.",
+      "placeholder": "https://example.com/voiceover.mp3"
+    },
+    "bgmUrl": {
+      "displayName": "Background Music URL",
+      "description": "Optional background music URL. Looped when shorter than the video, trimmed with a fade-out when longer.",
+      "placeholder": "https://example.com/bgm.mp3"
+    },
+    "bgmVolume": {
+      "displayName": "BGM Volume",
+      "description": "Background music volume from 0.0 (muted) to 1.0 (full)."
+    },
+    "duckingEnabled": {
+      "displayName": "Enable Ducking",
+      "description": "Lower the background music automatically while the voiceover plays."
+    },
+    "duckingLevel": {
+      "displayName": "Ducking Level (dB)",
+      "description": "How much the BGM is reduced while the voiceover is present, in decibels (e.g. -12)."
+    },
+    "bgmFadeOutSeconds": {
+      "displayName": "BGM Fade Out (s)",
+      "description": "Seconds of fade-out applied to background music at the end of the video."
+    },
+    "normalizeAudio": {
+      "displayName": "Normalize Audio",
+      "description": "Normalize audio loudness to -14 LUFS (TikTok standard) using FFmpeg loudnorm."
+    },
+    "thumbnailEnabled": {
+      "displayName": "Generate Thumbnail",
+      "description": "Also output a JPEG cover image as the thumbnail binary property."
+    },
+    "thumbnailTime": {
+      "displayName": "Thumbnail Time (s)",
+      "description": "Timestamp of the frame used for the thumbnail."
+    },
+    "progressWebhookUrl": {
+      "displayName": "Progress Webhook URL",
+      "description": "Optional URL that receives JSON progress updates (percent, stage) while rendering.",
+      "placeholder": "https://admin.example.com/api/render/progress"
+    },
+    "previewMode": {
+      "displayName": "Preview Mode",
+      "description": "Render a fast 480p, low-quality preview limited to the first 5 seconds for quick QA."
+    },
+    "minDuration": {
+      "displayName": "Minimum Duration (s)",
+      "description": "Reject renders shorter than this (TikTok Shop minimum is 3s)."
+    },
+    "maxDuration": {
+      "displayName": "Maximum Duration (s)",
+      "description": "Reject renders longer than this (TikTok Shop maximum is 60s)."
+    },
+    "jobs": {
+      "displayName": "Batch Jobs",
+      "description": "JSON array of job objects to render several videos in one execution. Each job supports the same keys as the node parameters.",
+      "placeholder": "[{\"imageUrls\":[\"https://example.com/1.jpg\"],\"audioUrl\":\"https://example.com/a.mp3\"}]"
     }
   }
 }
