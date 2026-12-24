@@ -86,4 +86,18 @@ describe('captions', () => {
     })[0];
     expect(bottom).toContain('y=h-text_h-48');
   });
+
+  it('escapes backslashes and quotes in caption text', () => {
+    const cue = { index: 0, start: 1, end: 2, text: "a\\b it's" };
+    const filter = cuesToDrawText([cue], DEFAULT_CAPTION_STYLE)[0];
+    expect(filter).toContain("text='a\\\\b it\\'s'");
+  });
+
+  it('strips nested markup from caption text', () => {
+    const nested = `1
+00:00:00,000 --> 00:00:01,000
+<font color="red"><b>Bold</b></font> text
+`;
+    expect(parseSrt(nested)[0].text).toBe('Bold text');
+  });
 });

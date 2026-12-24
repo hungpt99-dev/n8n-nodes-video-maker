@@ -37,12 +37,41 @@ export function parseTimestamp(value: string): number | null {
   return Number.isFinite(total) ? total : null;
 }
 
+function stripMarkupOnce(value: string): string {
+  let output = '';
+  let index = 0;
+  while (index < value.length) {
+    const start = value.indexOf('<', index);
+    if (start === -1) {
+      output += value.slice(index);
+      break;
+    }
+    const end = value.indexOf('>', start + 1);
+    if (end === -1) {
+      output += value.slice(index);
+      break;
+    }
+    output += value.slice(index, start);
+    index = end + 1;
+  }
+  return output;
+}
+
+function stripMarkup(value: string): string {
+  let current = value;
+  for (;;) {
+    const next = stripMarkupOnce(current);
+    if (next === current) return next;
+    current = next;
+  }
+}
+
+function escapeDrawText(value: string): string {
+  return value.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+}
+
 function cleanText(lines: string[]): string {
-  return lines
-    .join(' ')
-    .replace(/<[^>]+>/g, '')
-    .replace(/\s+/g, ' ')
-    .trim();
+  return stripMarkup(lines.join(' ')).replace(/\s+/g, ' ').trim();
 }
 
 export function parseSrt(content: string): CaptionCue[] {
@@ -117,7 +146,7 @@ export function cuesToDrawText(cues: CaptionCue[], style: CaptionStyle): string[
   return cues.map((cue) => {
     const enable = `enable='between(t,${cue.start.toFixed(3)},${cue.end.toFixed(3)})'`;
     return (
-      `drawtext=fontfile='${style.fontName}':text='${cue.text.replace(/'/g, "\\'")}':` +
+      `drawtext=fontfile='${style.fontName}':text='${escapeDrawText(cue.text)}':` +
       `fontsize=${style.fontSize}:fontcolor=${style.fontColor}:` +
       `x=(w-text_w)/2:y=${y}:${enable}:` +
       `box=1:boxcolor=black@0.45:boxborderw=12`
