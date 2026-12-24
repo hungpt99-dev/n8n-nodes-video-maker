@@ -131,12 +131,7 @@ export type TransitionType =
   | 'rotate-counterclockwise';
 
 export type KenBurnsDirection =
-  | 'zoom-in'
-  | 'zoom-out'
-  | 'pan-left'
-  | 'pan-right'
-  | 'pan-up'
-  | 'pan-down';
+  'zoom-in' | 'zoom-out' | 'pan-left' | 'pan-right' | 'pan-up' | 'pan-down';
 
 export type WatermarkPosition =
   | 'top-left'
