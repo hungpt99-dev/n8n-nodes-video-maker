@@ -1,5 +1,5 @@
 import { execSync, exec } from 'child_process';
-import { platform, arch } from 'os';
+import { platform } from 'os';
 import * as path from 'path';
 import * as fs from 'fs';
 import ffmpegStatic from 'ffmpeg-static';
@@ -103,7 +103,6 @@ class FFmpegInstaller {
 
   async install(): Promise<InstallationResult> {
     const os = platform();
-    const architecture = arch();
 
     try {
       switch (os) {
@@ -142,7 +141,7 @@ class FFmpegInstaller {
             return;
           }
 
-          exec('brew install ffmpeg', (installError, stdout, stderr) => {
+          exec('brew install ffmpeg', (installError) => {
             if (installError) {
               reject(new Error(t('videoMaker.errors.ffmpegInstallMacFailed')));
               return;
@@ -161,9 +160,9 @@ class FFmpegInstaller {
       const aptCommand = 'apt-get update && apt-get install -y ffmpeg';
       const yumCommand = 'yum install -y ffmpeg';
 
-      exec(aptCommand, (error, stdout, stderr) => {
+      exec(aptCommand, (error) => {
         if (error) {
-          exec(yumCommand, (yumError, yumStdout, yumStderr) => {
+          exec(yumCommand, (yumError) => {
             if (yumError) {
               reject(new Error(t('videoMaker.errors.ffmpegInstallLinuxFailed')));
               return;
@@ -187,7 +186,7 @@ class FFmpegInstaller {
               return;
             }
 
-            exec('winget install FFmpeg', (installError, stdout, stderr) => {
+            exec('winget install FFmpeg', (installError) => {
               if (installError) {
                 reject(new Error(t('videoMaker.errors.ffmpegInstallWingetFailed')));
                 return;
@@ -198,7 +197,7 @@ class FFmpegInstaller {
           return;
         }
 
-        exec('choco install ffmpeg -y', (installError, stdout, stderr) => {
+        exec('choco install ffmpeg -y', (installError) => {
           if (installError) {
             reject(new Error(t('videoMaker.errors.ffmpegInstallChocolateyFailed')));
             return;

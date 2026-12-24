@@ -88,7 +88,11 @@ export function validateOptions(
     errors.push(l('imagesSourceRequired'));
   }
 
-  if (options.imagesSource === 'url' && (!options.imageUrls || options.imageUrls.length === 0)) {
+  if (
+    options.imagesSource === 'url' &&
+    (!options.imageUrls || options.imageUrls.length === 0) &&
+    (!options.imageItems || options.imageItems.length === 0)
+  ) {
     errors.push(l('imageUrlsRequired'));
   }
 
@@ -202,6 +206,33 @@ export function validateOptions(
 
   if (options.retryDelay !== undefined && options.retryDelay < 0) {
     errors.push(l('retryDelayNonNegative'));
+  }
+
+  if (options.bgmVolume !== undefined && (options.bgmVolume < 0 || options.bgmVolume > 1)) {
+    errors.push(l('bgmVolumeRange'));
+  }
+
+  if (
+    options.duckingLevel !== undefined &&
+    (options.duckingLevel < -40 || options.duckingLevel > 0)
+  ) {
+    errors.push(l('duckingLevelRange'));
+  }
+
+  if (options.bgmFadeOutSeconds !== undefined && options.bgmFadeOutSeconds < 0) {
+    errors.push(l('bgmFadeOutNonNegative'));
+  }
+
+  if (options.thumbnailTime !== undefined && options.thumbnailTime < 0) {
+    errors.push(l('thumbnailTimeNonNegative'));
+  }
+
+  if (
+    options.minDuration !== undefined &&
+    options.maxDuration !== undefined &&
+    options.minDuration > options.maxDuration
+  ) {
+    errors.push(l('durationLimitsInvalid'));
   }
 
   return {

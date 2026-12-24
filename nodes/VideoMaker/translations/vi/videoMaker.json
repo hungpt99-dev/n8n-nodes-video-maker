@@ -437,6 +437,99 @@
     "cleanupTempFiles": {
       "displayName": "Dọn file tạm",
       "description": "Xóa file và thư mục tạm sau khi xử lý."
+    },
+    "imageItems": {
+      "displayName": "Danh sách ảnh",
+      "description": "Mỗi mục là một ảnh dạng JSON: [{ \"url\": \"...\", \"duration\": 3, \"text\": \"Chú thích\", \"order\": 0 }]. Sẽ thay thế Image URLs nếu được nhập.",
+      "placeholder": "[{\"url\":\"https://example.com/1.jpg\",\"duration\":3,\"text\":\"Sản phẩm 1\"}]"
+    },
+    "cropMode": {
+      "displayName": "Chế độ cắt ảnh",
+      "description": "Cách ảnh được đưa vào khung hình đầu ra. Crop thông minh sẽ căn giữa theo vùng chủ thể, nếu không có thì cắt giữa.",
+      "options": {
+        "none": {
+          "displayName": "Không (kéo giãn)"
+        },
+        "pad": {
+          "displayName": "Thêm viền (letterbox)"
+        },
+        "crop-center": {
+          "displayName": "Cắt giữa"
+        },
+        "crop-smart": {
+          "displayName": "Cắt thông minh (theo chủ thể)"
+        }
+      }
+    },
+    "captions": {
+      "displayName": "Phụ đề (SRT/VTT)",
+      "description": "Nội dung phụ đề dạng SRT hoặc VTT, được chèn vào video và đồng bộ với âm thanh. Để trống để tắt.",
+      "placeholder": "1\n00:00:00,000 --> 00:00:02,000\nXin chào"
+    },
+    "captionStyle": {
+      "displayName": "Kiểu phụ đề",
+      "description": "Font chữ, cỡ chữ, màu sắc và vị trí của phụ đề, dạng JSON.",
+      "placeholder": "{\"fontSize\":42,\"fontColor\":\"#FFFFFF\",\"highlightColor\":\"#FFD400\",\"position\":\"bottom\"}"
+    },
+    "voiceoverUrl": {
+      "displayName": "URL giọng đọc",
+      "description": "URL âm thanh giọng đọc (tùy chọn). Sẽ được trộn với nhạc nền nếu có cả hai.",
+      "placeholder": "https://example.com/voiceover.mp3"
+    },
+    "bgmUrl": {
+      "displayName": "URL nhạc nền",
+      "description": "URL nhạc nền (tùy chọn). Tự lặp nếu ngắn hơn video, tự cắt và giảm dần âm lượng nếu dài hơn.",
+      "placeholder": "https://example.com/bgm.mp3"
+    },
+    "bgmVolume": {
+      "displayName": "Âm lượng nhạc nền",
+      "description": "Âm lượng nhạc nền từ 0.0 (tắt) đến 1.0 (tối đa)."
+    },
+    "duckingEnabled": {
+      "displayName": "Bật giảm nhạc nền",
+      "description": "Tự động giảm nhạc nền khi có giọng đọc."
+    },
+    "duckingLevel": {
+      "displayName": "Mức giảm (dB)",
+      "description": "Độ giảm nhạc nền khi có giọng đọc, tính bằng decibel (ví dụ -12)."
+    },
+    "bgmFadeOutSeconds": {
+      "displayName": "Giảm dần nhạc nền (giây)",
+      "description": "Số giây nhạc nền giảm dần ở cuối video."
+    },
+    "normalizeAudio": {
+      "displayName": "Chuẩn hóa âm thanh",
+      "description": "Chuẩn hóa âm lượng về -14 LUFS (chuẩn TikTok) bằng loudnorm của FFmpeg."
+    },
+    "thumbnailEnabled": {
+      "displayName": "Tạo ảnh bìa",
+      "description": "Xuất thêm ảnh bìa JPEG ở thuộc tính binary thumbnail."
+    },
+    "thumbnailTime": {
+      "displayName": "Thời điểm ảnh bìa (giây)",
+      "description": "Mốc thời gian của khung hình dùng làm ảnh bìa."
+    },
+    "progressWebhookUrl": {
+      "displayName": "URL webhook tiến độ",
+      "description": "URL tùy chọn nhận cập nhật tiến độ dạng JSON (phần trăm, giai đoạn) trong khi render.",
+      "placeholder": "https://admin.example.com/api/render/progress"
+    },
+    "previewMode": {
+      "displayName": "Chế độ xem trước",
+      "description": "Render nhanh bản xem trước 480p, chất lượng thấp, chỉ 5 giây đầu để kiểm tra nhanh."
+    },
+    "minDuration": {
+      "displayName": "Thời lượng tối thiểu (giây)",
+      "description": "Từ chối video ngắn hơn mức này (TikTok Shop tối thiểu là 3 giây)."
+    },
+    "maxDuration": {
+      "displayName": "Thời lượng tối đa (giây)",
+      "description": "Từ chối video dài hơn mức này (TikTok Shop tối đa là 60 giây)."
+    },
+    "jobs": {
+      "displayName": "Danh sách job",
+      "description": "Mảng JSON các job để render nhiều video trong một lần chạy. Mỗi job dùng cùng các khóa như tham số của node.",
+      "placeholder": "[{\"imageUrls\":[\"https://example.com/1.jpg\"],\"audioUrl\":\"https://example.com/a.mp3\"}]"
     }
   }
 }

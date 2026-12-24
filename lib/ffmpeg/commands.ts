@@ -8,10 +8,10 @@ import {
   RESOLUTION_PRESETS,
   QUALITY_PRESETS,
   Resolution,
-  FFmpegProgress,
   ProgressCallback,
-  TransitionType,
 } from '../types';
+import { buildCropFilter, buildAudioMixFilter, buildBgmTrimFilter } from './features';
+import { parseCaptions, cuesToDrawText, DEFAULT_CAPTION_STYLE } from '../captions/parse';
 
 export interface CommandBuilderOptions {
   images: ProcessedImage[];
@@ -20,10 +20,14 @@ export interface CommandBuilderOptions {
   outputPath: string;
   progressCallback: ProgressCallback;
   watermark?: ProcessedImage;
+  voiceover?: ProcessedAudio;
+  bgm?: ProcessedAudio;
+  bgmDuration?: number;
+  videoDuration?: number;
 }
 
 export function createFFmpegCommand(options: CommandBuilderOptions): string {
-  const { images, audio, options: opts, outputPath, watermark } = options;
+  const { images, audio, options: opts, outputPath, watermark, voiceover, bgm } = options;
 
   if (images.length === 0) {
     throw new Error(t('videoMaker.errors.noImages'));
@@ -32,12 +36,28 @@ export function createFFmpegCommand(options: CommandBuilderOptions): string {
   const resolution = getResolution(opts);
   const quality = QUALITY_PRESETS[opts.quality];
 
-  const filterComplex = buildFilterComplex(images, resolution, opts, audio, watermark);
+  const audioSources = [audio, voiceover, bgm].filter(Boolean) as ProcessedAudio[];
+  const filterComplex = buildFilterComplex(
+    images,
+    resolution,
+    opts,
+    audio,
+    watermark,
+    voiceover,
+    bgm,
+    options.bgmDuration,
+    options.videoDuration
+  );
   const inputArgs = images.map((img) => `-i "${img.path}"`).join(' ');
-  const audioArgs = audio ? ` -i "${audio.path}"` : '';
+  const audioArgs = audioSources.map((source) => ` -i "${source.path}"`).join('');
   const watermarkArgs = watermark ? ` -i "${watermark.path}"` : '';
-  const audioIndex = images.length;
-  const mapArgs = [`-map "[vout]"`, audio ? `-map ${audioIndex}:a?` : ''];
+  const hasMixedAudio = filterComplex.includes('[anorm]');
+  const mapArgs = [`-map "[vout]"`];
+  if (hasMixedAudio) {
+    mapArgs.push('-map "[anorm]"');
+  } else if (audio) {
+    mapArgs.push(`-map ${images.length}:a?`);
+  }
 
   const codec =
     opts.outputFormat === 'webm'
@@ -185,9 +205,17 @@ function buildFilterComplex(
   resolution: Resolution,
   options: VideoMakerOptions,
   audio?: ProcessedAudio,
-  watermark?: ProcessedImage
+  watermark?: ProcessedImage,
+  voiceover?: ProcessedAudio,
+  bgm?: ProcessedAudio,
+  bgmDuration?: number,
+  videoDuration?: number
 ): string {
   const filters: string[] = [];
+  const cropFilter =
+    options.cropMode && options.cropMode !== 'none'
+      ? buildCropFilter(options.cropMode, resolution)
+      : '';
 
   for (let i = 0; i < images.length; i++) {
     const img = images[i];
@@ -196,8 +224,12 @@ function buildFilterComplex(
     if (img.kenBurnsEnabled) {
       filter += buildKenBurnsFilter(img, resolution, options);
     } else {
-      filter += `scale=${resolution.width}:${resolution.height}:force_original_aspect_ratio=decrease,`;
-      filter += `pad=${resolution.width}:${resolution.height}:(ow-iw)/2:(oh-ih)/2,`;
+      if (cropFilter) {
+        filter += `${cropFilter},`;
+      } else {
+        filter += `scale=${resolution.width}:${resolution.height}:force_original_aspect_ratio=decrease,`;
+        filter += `pad=${resolution.width}:${resolution.height}:(ow-iw)/2:(oh-ih)/2,`;
+      }
       filter += `loop=loop=-1:size=1:start=0,trim=duration=${img.duration},setpts=PTS-STARTPTS,fps=${options.fps}`;
     }
 
@@ -213,14 +245,67 @@ function buildFilterComplex(
     `${images.map((_, i) => `[v${i}_out]`).join('')}concat=n=${images.length}:v=1:a=0[vout]`
   );
 
+  if (options.captionSrt) {
+    try {
+      const cues = parseCaptions(options.captionSrt);
+      if (cues.length > 0) {
+        const style = { ...DEFAULT_CAPTION_STYLE, ...(options.captionStyle ?? {}) };
+        const drawTextFilters = cuesToDrawText(cues, style);
+        if (drawTextFilters.length > 0) {
+          filters.push(`[vout]${drawTextFilters.join(',')}[vout_captions]`);
+          filters.push(`[vout_captions]null[vout]`);
+        }
+      }
+    } catch {
+      // Invalid captions are reported by the node; keep the video pipeline intact.
+    }
+  }
+
   if (options.watermarkEnabled && watermark) {
-    const wmIndex = images.length + (audio ? 1 : 0);
+    const wmIndex = images.length + (audio ? 1 : 0) + (voiceover ? 1 : 0) + (bgm ? 1 : 0);
     filters.push(
       `[${wmIndex}:v]scale=iw*${options.watermarkScale / 100}:-1,format=rgba,colorchannelmixer=aa=${options.watermarkOpacity}[wm]`
     );
     filters.push(
       `[vout][wm]overlay=${getWatermarkPosition(options.watermarkPosition, resolution, options.watermarkMargin)}[vout]`
     );
+  }
+
+  let audioIndex = images.length;
+  const audioIndexes: { audio?: number; voiceover?: number; bgm?: number } = {};
+  if (audio) audioIndexes.audio = audioIndex++;
+  if (voiceover) audioIndexes.voiceover = audioIndex++;
+  if (bgm) audioIndexes.bgm = audioIndex++;
+
+  if (voiceover || bgm) {
+    const duration = videoDuration ?? images.reduce((sum, img) => sum + img.duration, 0);
+    let bgmLabel = '';
+    if (bgm) {
+      filters.push(
+        buildBgmTrimFilter({
+          bgmIndex: audioIndexes.bgm as number,
+          videoDuration: duration,
+          bgmDuration,
+          fadeOutSeconds: options.bgmFadeOutSeconds ?? 1,
+        })
+      );
+      bgmLabel = 'bgm_trimmed';
+    }
+    const mix = buildAudioMixFilter({
+      voiceoverIndex: audioIndexes.voiceover,
+      bgmIndex: bgm ? audioIndexes.bgm : undefined,
+      bgmVolume: options.bgmVolume ?? 0.3,
+      duckingEnabled: options.duckingEnabled ?? false,
+      duckingLevelDb: options.duckingLevel ?? -12,
+      normalize: options.normalizeAudio ?? true,
+      duration,
+    });
+    if (mix) {
+      const remapped = bgmLabel ? mix.split(`[${audioIndexes.bgm}:a]`).join(`[${bgmLabel}]`) : mix;
+      filters.push(remapped);
+    }
+  } else if (audio && options.normalizeAudio) {
+    filters.push(`[${audioIndexes.audio}:a]loudnorm=I=-14:TP=-1.0:LRA=11[anorm]`);
   }
 
   return filters.filter((f) => f.includes('[')).join(';');
@@ -279,7 +364,7 @@ function getResolution(options: VideoMakerOptions): Resolution {
 
 export function executeFFmpeg(command: string): Promise<void> {
   return new Promise((resolve, reject) => {
-    const proc = childProcess.exec(command, (error, stdout, stderr) => {
+    const proc = childProcess.exec(command, (error) => {
       if (error) reject(error);
       else resolve();
     });

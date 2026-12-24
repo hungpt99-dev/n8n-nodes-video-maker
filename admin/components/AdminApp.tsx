@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { TaskRecord } from '@/lib/types';
 import { isTerminal } from '@/lib/utils';
+import { getTranslator } from '@/lib/i18n';
 import TaskForm from './TaskForm';
 import TaskList from './TaskList';
 import VideoPreview from './VideoPreview';
@@ -17,7 +18,9 @@ type Health = {
   ffmpegAvailable: boolean;
 };
 
-export default function AdminApp() {
+export default function AdminApp({ locale }: { locale?: string }) {
+  const t = getTranslator(locale);
+  const intlLocale = locale === 'vi' ? 'vi-VN' : 'en-US';
   const [tasks, setTasks] = useState<TaskRecord[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -87,7 +90,7 @@ export default function AdminApp() {
         window.location.href = '/login?next=/';
         return;
       }
-      if (!res.ok) throw new Error('Không tải được danh sách task.');
+      if (!res.ok) throw new Error(t('tasks.loadFailed'));
       const data = (await res.json()) as { tasks: TaskRecord[] };
       const list = data.tasks || [];
       setTasks(list);
@@ -96,11 +99,11 @@ export default function AdminApp() {
       );
       setBanner(null);
     } catch (err) {
-      setBanner(err instanceof Error ? err.message : 'Không tải được danh sách task.');
+      setBanner(err instanceof Error ? err.message : t('tasks.loadFailed'));
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     void loadList();
@@ -159,24 +162,25 @@ export default function AdminApp() {
               VM
             </div>
             <div>
-              <h1 className="text-base font-semibold leading-tight">Video Maker Admin</h1>
-              <p className="text-xs text-slate-500">
-                n8n + Video Maker · giao diện quản trị tiếng Việt
-              </p>
+              <h1 className="text-base font-semibold leading-tight">{t('app.name')}</h1>
+              <p className="text-xs text-slate-500">{t('app.tagline')}</p>
             </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
             {health ? (
               <Badge className="bg-slate-100 text-slate-600 ring-slate-200">
-                N8N: {health.n8nConfigured ? 'on' : 'off'} · {health.store}
+                {t('health.label', {
+                  n8n: health.n8nConfigured ? 'on' : 'off',
+                  store: health.store,
+                })}
                 {health.ttsProvider && health.ttsProvider !== 'none'
                   ? ` · TTS ${health.ttsProvider}`
                   : ''}
               </Badge>
             ) : null}
             <Button variant="ghost" size="sm" onClick={handleLogout}>
-              Đăng xuất
+              {t('app.logout')}
             </Button>
           </div>
         </div>
@@ -191,10 +195,7 @@ export default function AdminApp() {
 
         {health && !health.n8nConfigured ? (
           <div className="mb-4">
-            <Alert tone="info">
-              Chưa cấu hình N8N_WEBHOOK_URL. Task sẽ được tạo nhưng gửi đến n8n sẽ
-              thất bại — thêm biến môi trường rồi khởi động lại server.
-            </Alert>
+            <Alert tone="info">{t('health.warning')}</Alert>
           </div>
         ) : null}
 
@@ -207,7 +208,7 @@ export default function AdminApp() {
           <aside className="lg:sticky lg:top-4">
             {loading ? (
               <div className="flex items-center gap-2 rounded-xl bg-white p-5 text-sm text-slate-500 shadow-sm ring-1 ring-slate-200">
-                <Spinner /> Đang tải task…
+                <Spinner /> {t('tasks.loading')}
               </div>
             ) : (
               <TaskList
@@ -217,15 +218,15 @@ export default function AdminApp() {
                 onRefresh={() => void refreshAll()}
                 refreshing={refreshing}
                 onNotify={notify}
+                locale={locale}
+                intlLocale={intlLocale}
               />
             )}
           </aside>
         </div>
 
         <footer className="mt-6 text-center text-[11px] text-slate-400">
-          Giao diện chỉ gửi/hiển thị task. Render, FFmpeg và TTS (nếu chạy trong n8n) xử lý
-          trên server n8n. Status được lưu tại {health?.store ?? 'store'} để sống sót khi
-          n8n restart.
+          {t('app.footer')}
         </footer>
       </main>
 

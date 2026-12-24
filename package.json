@@ -34,7 +34,10 @@
     "dist",
     "locales",
     "workflows",
-    "nodes/**/translations"
+    "nodes/**/translations",
+    "README.md",
+    "LICENSE",
+    "CHANGELOG.md"
   ],
   "scripts": {
     "build": "node scripts/generate-node-translations.js && tsc && gulp",
@@ -46,16 +49,20 @@
     "test": "jest",
     "test:watch": "jest --watch",
     "test:coverage": "jest --coverage",
-    "preinstall": "node check-ffmpeg.js || true"
+    "preinstall": "node check-ffmpeg.js || true",
+    "check:strings": "node scripts/check-hardcoded-strings.js",
+    "check:i18n": "node scripts/check-i18n-keys.js",
+    "test:e2e": "jest test/e2e-render.test.ts",
+    "check:admin-i18n": "node scripts/check-admin-i18n.js"
   },
   "dependencies": {
-    "n8n-workflow": "^1.0.0",
     "fluent-ffmpeg": "^2.1.3",
     "ffmpeg-static": "^5.2.0",
     "axios": "^1.7.0",
     "tmp": "^0.2.3"
   },
   "devDependencies": {
+    "n8n-workflow": "1.120.14",
     "@types/node": "^20.0.0",
     "@types/tmp": "^0.2.0",
     "@types/jest": "^29.0.0",
@@ -72,7 +79,7 @@
     "gulp-zip": "^5.1.0"
   },
   "peerDependencies": {
-    "n8n": ">=1.0.0"
+    "n8n-workflow": "*"
   },
   "n8n": {
     "n8nNodesApiVersion": 1,

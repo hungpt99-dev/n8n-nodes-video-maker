@@ -36,3 +36,7 @@ temp/
 
 # TypeScript
 *.tsbuildinfo
+
+# Build artifacts
+*.zip
+build/
